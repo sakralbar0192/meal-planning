@@ -1,0 +1,87 @@
+:root {
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-20: 20px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-40: 40px;
+
+  --radius-4: 4px;
+  --radius-8: 8px;
+  --radius-12: 12px;
+  --radius-16: 16px;
+  --radius-24: 24px;
+
+  --stroke-1: 1px;
+  --stroke-2: 2px;
+
+  --editor-bg-canvas: #f0f3f6;
+  --editor-bg-surface: #ffffff;
+  --editor-bg-muted: #e6ebf0;
+  --editor-bg-field: #f7f9fb;
+  --editor-bg-accent: #0d7377;
+  --editor-bg-accent-hover: #0a5c5f;
+  --editor-bg-accent-active: #084a4c;
+  --editor-bg-accent-soft: #d2eded;
+  --editor-bg-accent-soft-hover: #bfe3e3;
+  --editor-bg-accent-soft-active: #a8d6d6;
+  --editor-bg-danger: #c23b3b;
+  --editor-bg-danger-hover: #a83232;
+  --editor-bg-danger-active: #8f2a2a;
+  --editor-bg-danger-soft: #fceaea;
+  --editor-bg-danger-soft-hover: #f5d5d5;
+  --editor-bg-danger-soft-active: #eec0c0;
+  --editor-bg-muted-hover: #d8dee6;
+  --editor-bg-muted-active: #c9d1db;
+  --editor-bg-field-hover: #eef2f6;
+  --editor-bg-field-active: #e4eaf0;
+  --editor-bg-surface-hover: #f7f9fb;
+  --editor-bg-surface-active: #eef2f6;
+  --editor-bg-disabled: #e6ebf0;
+  --editor-bg-overlay: #1c243099;
+
+  --editor-text-primary: #1c2430;
+  --editor-text-secondary: #5b6775;
+  --editor-text-placeholder: #8b96a3;
+  --editor-text-inverse: #ffffff;
+  --editor-text-accent: #0d7377;
+  --editor-text-accent-hover: #0a5c5f;
+  --editor-text-accent-active: #084a4c;
+  --editor-text-danger: #c23b3b;
+  --editor-text-disabled: #8b96a3;
+
+  --editor-border-subtle: #d0d7e0;
+  --editor-border-strong: #0d7377;
+  --editor-border-disabled: #d0d7e0;
+
+  --shadow-lift: 0 4px 16px -2px #1c24301a;
+
+  --font-family: 'Manrope', sans-serif;
+
+  --text-display-size: 24px;
+  --text-display-line: 30px;
+  --text-display-weight: 700;
+
+  --text-title-size: 17px;
+  --text-title-line: 22px;
+  --text-title-weight: 600;
+
+  --text-label-size: 12px;
+  --text-label-line: 16px;
+  --text-label-weight: 500;
+  --text-label-tracking: 0.4px;
+
+  --text-body-size: 15px;
+  --text-body-line: 22px;
+  --text-body-weight: 400;
+
+  --text-meta-size: 13px;
+  --text-meta-line: 18px;
+  --text-meta-weight: 400;
+
+  --text-button-size: 15px;
+  --text-button-line: 20px;
+  --text-button-weight: 600;
+}
