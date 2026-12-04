@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AppFrame from '../layout/AppFrame.vue'
 import type { AppLayout } from '../layout/AppFrame.vue'
+import { deleteRecipe } from '../recipes/recipe-collection.ts'
+import { deleteConfirmText, findRecipe } from '../recipes/recipe.ts'
+import type { Recipe } from '../recipes/recipe.ts'
+import { servingsLabel, timeLabel } from '../recipes/recipe-list.ts'
 import UiButton from './ui/UiButton.vue'
+import UiConfirmDialog from './ui/UiConfirmDialog.vue'
 import UiIngredientRow from './ui/UiIngredientRow.vue'
 import UiStepRow from './ui/UiStepRow.vue'
 import UiTextButton from './ui/UiTextButton.vue'
-import { findRecipe } from '../recipes/recipe.ts'
-import type { Recipe } from '../recipes/recipe.ts'
-import { servingsLabel, timeLabel } from '../recipes/recipe-list.ts'
 
 const props = defineProps<{
   id: string
@@ -30,9 +32,41 @@ watch(
 
 const time = computed(() => (recipe.value ? timeLabel(recipe.value.minutes) : ''))
 const servings = computed(() => (recipe.value ? servingsLabel(recipe.value.servings) : ''))
+const confirmText = computed(() => (recipe.value ? deleteConfirmText(recipe.value.title) : ''))
+
+const confirming = ref(false)
+
+function openConfirm() {
+  confirming.value = true
+}
+
+function closeConfirm() {
+  confirming.value = false
+}
+
+function onEscape(event: KeyboardEvent) {
+  if (event.key === 'Escape') closeConfirm()
+}
+
+watch(confirming, (open) => {
+  if (open) window.addEventListener('keydown', onEscape)
+  else window.removeEventListener('keydown', onEscape)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', onEscape)
+})
+
+function confirmDelete() {
+  deleteRecipe(props.id)
+}
 
 function columns(layout: AppLayout): boolean {
   return layout !== 'phone'
+}
+
+function dialogLayout(layout: AppLayout): 'Stacked' | 'Inline' {
+  return layout === 'phone' ? 'Stacked' : 'Inline'
 }
 </script>
 
@@ -81,8 +115,21 @@ function columns(layout: AppLayout): boolean {
           class="recipe-detail__delete"
           :class="{ 'recipe-detail__delete--hug': layout === 'desktop' }"
         >
-          <UiButton variant="DangerSoft">Удалить рецепт</UiButton>
+          <UiButton variant="DangerSoft" @click="openConfirm">Удалить рецепт</UiButton>
         </div>
+      </div>
+      <div
+        v-if="confirming"
+        class="recipe-detail__overlay"
+        :class="`recipe-detail__overlay--${layout}`"
+      >
+        <UiConfirmDialog
+          title="Удалить рецепт?"
+          :body="confirmText"
+          :layout="dialogLayout(layout)"
+          @cancel="closeConfirm"
+          @confirm="confirmDelete"
+        />
       </div>
     </template>
   </AppFrame>
@@ -221,5 +268,28 @@ function columns(layout: AppLayout): boolean {
 }
 .recipe-detail__delete--hug :deep(.ui-button) {
   width: auto;
+}
+
+.recipe-detail__overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-24);
+  background: var(--editor-bg-overlay);
+}
+
+.recipe-detail__overlay--phone :deep(.ui-confirm-dialog) {
+  width: 100%;
+}
+
+.recipe-detail__overlay--tablet :deep(.ui-confirm-dialog) {
+  width: 400px;
+}
+
+.recipe-detail__overlay--desktop :deep(.ui-confirm-dialog) {
+  width: 440px;
 }
 </style>
