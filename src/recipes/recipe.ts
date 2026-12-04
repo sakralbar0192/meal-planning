@@ -22,3 +22,11 @@ export type Recipe = {
 export function findRecipe(recipes: readonly Recipe[], id: string): Recipe | undefined {
   return recipes.find((recipe) => recipe.id === id)
 }
+
+export function removeRecipe(recipes: readonly Recipe[], id: string): Recipe[] {
+  return recipes.filter((recipe) => recipe.id !== id)
+}
+
+export function deleteConfirmText(title: string): string {
+  return `«${title}» будет удалена без возможности восстановления.`
+}

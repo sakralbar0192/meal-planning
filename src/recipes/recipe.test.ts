@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { findRecipe } from './recipe.ts'
+import { deleteConfirmText, findRecipe, removeRecipe } from './recipe.ts'
 import type { Recipe } from './recipe.ts'
 
 const pasta: Recipe = {
@@ -20,5 +20,40 @@ describe('findRecipe', () => {
 
   it('returns undefined when the id is absent', () => {
     assert.equal(findRecipe([pasta], 'soup'), undefined)
+  })
+})
+
+const soup: Recipe = {
+  id: 'soup',
+  title: 'Куриный суп с лапшой',
+  minutes: 50,
+  servings: 6,
+  description: '',
+  ingredients: [],
+  steps: [],
+}
+
+describe('removeRecipe', () => {
+  it('drops the recipe with the given id', () => {
+    assert.deepEqual(
+      removeRecipe([pasta, soup], 'pasta').map((recipe) => recipe.id),
+      ['soup'],
+    )
+  })
+
+  it('keeps the list when the id is absent', () => {
+    assert.deepEqual(
+      removeRecipe([pasta], 'omelette').map((recipe) => recipe.id),
+      ['pasta'],
+    )
+  })
+})
+
+describe('deleteConfirmText', () => {
+  it('quotes the recipe title', () => {
+    assert.equal(
+      deleteConfirmText(pasta.title),
+      '«Паста с томатами и базиликом» будет удалена без возможности восстановления.',
+    )
   })
 })
