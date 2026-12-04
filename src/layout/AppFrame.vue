@@ -126,8 +126,10 @@ const layout = computed<AppLayout>(() => {
 
 .app-frame--desktop .app-frame__main {
   display: flex;
+  flex: 0 1 calc(1280px - 240px);
   flex-direction: column;
   gap: var(--space-24);
+  margin-inline: auto;
   padding: var(--space-32);
 }
 
