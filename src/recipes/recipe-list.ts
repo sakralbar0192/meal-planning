@@ -6,9 +6,16 @@ export function filterByTitle(recipes: readonly Recipe[], query: string): Recipe
   return recipes.filter((recipe) => recipe.title.toLocaleLowerCase('ru').includes(needle))
 }
 
+export function timeLabel(minutes: number): string {
+  return `${minutes} мин`
+}
+
+export function servingsLabel(servings: number): string {
+  return `${servings} ${plural(servings, 'порция', 'порции', 'порций')}`
+}
+
 export function recipeMeta(recipe: Recipe): string {
-  const word = plural(recipe.servings, 'порция', 'порции', 'порций')
-  return `${recipe.minutes} мин  ·  ${recipe.servings} ${word}`
+  return `${timeLabel(recipe.minutes)}  ·  ${servingsLabel(recipe.servings)}`
 }
 
 export type RecipeListStatus =

@@ -1,6 +1,24 @@
+export type Ingredient = {
+  id: string
+  name: string
+  amount: string
+}
+
+export type Step = {
+  id: string
+  text: string
+}
+
 export type Recipe = {
   id: string
   title: string
   minutes: number
   servings: number
+  description: string
+  ingredients: readonly Ingredient[]
+  steps: readonly Step[]
+}
+
+export function findRecipe(recipes: readonly Recipe[], id: string): Recipe | undefined {
+  return recipes.find((recipe) => recipe.id === id)
 }

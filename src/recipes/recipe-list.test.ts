@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Recipe } from './recipe.ts'
-import { filterByTitle, listStatus, recipeMeta } from './recipe-list.ts'
+import { filterByTitle, listStatus, recipeMeta, servingsLabel, timeLabel } from './recipe-list.ts'
+
+function recipe(
+  fields: Pick<Recipe, 'id' | 'title' | 'minutes' | 'servings'> & Partial<Recipe>,
+): Recipe {
+  return { description: '', ingredients: [], steps: [], ...fields }
+}
 
 const recipes: readonly Recipe[] = [
-  { id: 'pasta', title: 'Паста с томатами и базиликом', minutes: 35, servings: 4 },
-  { id: 'soup', title: 'Куриный суп с лапшой', minutes: 50, servings: 6 },
+  recipe({ id: 'pasta', title: 'Паста с томатами и базиликом', minutes: 35, servings: 4 }),
+  recipe({ id: 'soup', title: 'Куриный суп с лапшой', minutes: 50, servings: 6 }),
 ]
 
 describe('filterByTitle', () => {
@@ -31,25 +37,32 @@ describe('filterByTitle', () => {
 describe('recipeMeta', () => {
   it('inflects servings', () => {
     assert.equal(
-      recipeMeta({ id: 'a', title: 'А', minutes: 10, servings: 1 }),
+      recipeMeta(recipe({ id: 'a', title: 'А', minutes: 10, servings: 1 })),
       '10 мин  ·  1 порция',
     )
     assert.equal(
-      recipeMeta({ id: 'b', title: 'Б', minutes: 15, servings: 2 }),
+      recipeMeta(recipe({ id: 'b', title: 'Б', minutes: 15, servings: 2 })),
       '15 мин  ·  2 порции',
     )
     assert.equal(
-      recipeMeta({ id: 'c', title: 'В', minutes: 50, servings: 6 }),
+      recipeMeta(recipe({ id: 'c', title: 'В', minutes: 50, servings: 6 })),
       '50 мин  ·  6 порций',
     )
     assert.equal(
-      recipeMeta({ id: 'd', title: 'Г', minutes: 11, servings: 11 }),
+      recipeMeta(recipe({ id: 'd', title: 'Г', minutes: 11, servings: 11 })),
       '11 мин  ·  11 порций',
     )
     assert.equal(
-      recipeMeta({ id: 'e', title: 'Д', minutes: 21, servings: 21 }),
+      recipeMeta(recipe({ id: 'e', title: 'Д', minutes: 21, servings: 21 })),
       '21 мин  ·  21 порция',
     )
+  })
+
+  it('builds the detail chips from the same labels', () => {
+    const item = recipe({ id: 'pasta', title: 'Паста', minutes: 35, servings: 4 })
+    assert.equal(timeLabel(item.minutes), '35 мин')
+    assert.equal(servingsLabel(item.servings), '4 порции')
+    assert.equal(recipeMeta(item), `${timeLabel(item.minutes)}  ·  ${servingsLabel(item.servings)}`)
   })
 })
 
