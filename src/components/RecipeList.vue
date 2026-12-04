@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import AppFrame from '../layout/AppFrame.vue'
 import type { AppLayout } from '../layout/AppFrame.vue'
 import UiButton from './ui/UiButton.vue'
@@ -12,6 +13,7 @@ const props = defineProps<{
   recipes: readonly Recipe[]
 }>()
 
+const router = useRouter()
 const query = ref('')
 
 const visible = computed(() => filterByTitle(props.recipes, query.value))
@@ -26,6 +28,10 @@ function cardLayout(layout: AppLayout): 'Row' | 'Tile' | 'Panel' {
   if (layout === 'desktop') return 'Tile'
   if (layout === 'tablet') return 'Panel'
   return 'Row'
+}
+
+function openRecipe(id: string) {
+  void router.push(`/recipes/${id}`)
 }
 </script>
 
@@ -48,6 +54,7 @@ function cardLayout(layout: AppLayout): 'Row' | 'Tile' | 'Panel' {
             :title="recipe.title"
             :meta="recipeMeta(recipe)"
             :layout="cardLayout(layout)"
+            @click="openRecipe(recipe.id)"
           />
         </div>
       </div>
