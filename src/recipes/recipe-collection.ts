@@ -1,6 +1,6 @@
 import { reactive } from 'vue'
-import { removeRecipe } from './recipe.ts'
-import type { Recipe } from './recipe.ts'
+import { createRecipe, removeRecipe } from './recipe.ts'
+import type { Recipe, RecipeDraft } from './recipe.ts'
 import { sampleRecipes } from './sample-recipes.ts'
 
 function copyRecipe(recipe: Recipe): Recipe {
@@ -12,6 +12,12 @@ function copyRecipe(recipe: Recipe): Recipe {
 }
 
 export const recipeCollection = reactive<Recipe[]>(sampleRecipes.map(copyRecipe))
+
+export function addRecipe(draft: RecipeDraft): Recipe {
+  const recipe = createRecipe(draft, crypto.randomUUID())
+  recipeCollection.unshift(recipe)
+  return recipe
+}
 
 export function deleteRecipe(id: string): void {
   const next = removeRecipe(recipeCollection, id)
