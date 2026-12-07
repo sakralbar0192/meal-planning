@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { deleteConfirmText, findRecipe, removeRecipe } from './recipe.ts'
+import { createRecipe, deleteConfirmText, findRecipe, removeRecipe } from './recipe.ts'
 import type { Recipe } from './recipe.ts'
 
 const pasta: Recipe = {
@@ -54,6 +54,31 @@ describe('deleteConfirmText', () => {
     assert.equal(
       deleteConfirmText(pasta.title),
       '«Паста с томатами и базиликом» будет удалена без возможности восстановления.',
+    )
+  })
+})
+
+describe('createRecipe', () => {
+  it('trims the title and description and starts with empty composition', () => {
+    assert.deepEqual(
+      createRecipe(
+        {
+          title: '  Омлет  ',
+          description: '  На завтрак  ',
+          servings: 2,
+          minutes: 15,
+        },
+        'omelette',
+      ),
+      {
+        id: 'omelette',
+        title: 'Омлет',
+        description: 'На завтрак',
+        servings: 2,
+        minutes: 15,
+        ingredients: [],
+        steps: [],
+      },
     )
   })
 })

@@ -19,12 +19,31 @@ export type Recipe = {
   steps: readonly Step[]
 }
 
+export type RecipeDraft = {
+  title: string
+  description: string
+  servings: number
+  minutes: number
+}
+
 export function findRecipe(recipes: readonly Recipe[], id: string): Recipe | undefined {
   return recipes.find((recipe) => recipe.id === id)
 }
 
 export function removeRecipe(recipes: readonly Recipe[], id: string): Recipe[] {
   return recipes.filter((recipe) => recipe.id !== id)
+}
+
+export function createRecipe(draft: RecipeDraft, id: string): Recipe {
+  return {
+    id,
+    title: draft.title.trim(),
+    description: draft.description.trim(),
+    servings: draft.servings,
+    minutes: draft.minutes,
+    ingredients: [],
+    steps: [],
+  }
 }
 
 export function deleteConfirmText(title: string): string {
