@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AppFrame from '../layout/AppFrame.vue'
-import { addRecipe } from '../recipes/recipe-collection.ts'
+import { addRecipe, updateRecipe } from '../recipes/recipe-collection.ts'
 import {
   DEFAULT_SERVINGS,
   MIN_SERVINGS,
@@ -11,11 +11,31 @@ import {
   stepServings,
   titleError,
 } from '../recipes/recipe-form.ts'
+import { findRecipe } from '../recipes/recipe.ts'
+import type { Recipe } from '../recipes/recipe.ts'
 import UiButton from './ui/UiButton.vue'
 import UiField from './ui/UiField.vue'
 import UiStepper from './ui/UiStepper.vue'
 
+const props = defineProps<{
+  id?: string
+  recipes?: readonly Recipe[]
+}>()
+
 const router = useRouter()
+
+const editing = computed(() => props.id !== undefined)
+const recipe = computed(() =>
+  props.id && props.recipes ? findRecipe(props.recipes, props.id) : undefined,
+)
+
+watch(
+  () => [editing.value, recipe.value] as const,
+  ([isEditing, found]) => {
+    if (isEditing && !found) void router.replace('/')
+  },
+  { immediate: true },
+)
 
 const title = ref('')
 const description = ref('')
@@ -24,10 +44,31 @@ const minutes = ref('')
 const submitted = ref(false)
 const saving = ref(false)
 
+watch(
+  () => recipe.value?.id,
+  (id) => {
+    const found = recipe.value
+    if (!id || !found) return
+    title.value = found.title
+    description.value = found.description
+    servings.value = found.servings
+    minutes.value = found.minutes > 0 ? String(found.minutes) : ''
+    submitted.value = false
+    saving.value = false
+  },
+  { immediate: true },
+)
+
 const nameError = computed(() => (submitted.value ? titleError(title.value) : undefined))
 const timeError = computed(() => (submitted.value ? minutesError(minutes.value) : undefined))
+const heading = computed(() => (editing.value ? 'Редактирование' : 'Новый рецепт'))
+const saveLabel = computed(() => (editing.value ? 'Сохранить' : 'Создать рецепт'))
 
 function close() {
+  if (editing.value && props.id) {
+    void router.push(`/recipes/${props.id}`)
+    return
+  }
   void router.push('/')
 }
 
@@ -36,13 +77,24 @@ function submit() {
   submitted.value = true
   if (titleError(title.value) || minutesError(minutes.value)) return
   saving.value = true
-  const recipe = addRecipe({
+  const draft = {
     title: title.value,
     description: description.value,
     servings: servings.value,
     minutes: parseMinutes(minutes.value),
-  })
-  void router.push(`/recipes/${recipe.id}`)
+  }
+  if (editing.value && props.id) {
+    const updated = updateRecipe(props.id, draft)
+    if (!updated) {
+      saving.value = false
+      void router.replace('/')
+      return
+    }
+    void router.push(`/recipes/${updated.id}`)
+    return
+  }
+  const created = addRecipe(draft)
+  void router.push(`/recipes/${created.id}`)
 }
 
 function changeServings(delta: number) {
@@ -51,11 +103,11 @@ function changeServings(delta: number) {
 </script>
 
 <template>
-  <AppFrame title="">
+  <AppFrame v-if="!editing || recipe" title="">
     <template #header="{ layout }">
       <div class="recipe-form__bar" :class="`recipe-form__bar--${layout}`">
         <button class="recipe-form__close" type="button" @click="close">Закрыть</button>
-        <h1 class="recipe-form__heading">Новый рецепт</h1>
+        <h1 class="recipe-form__heading">{{ heading }}</h1>
         <button class="recipe-form__done" type="button" :disabled="saving" @click="submit">
           Готово
         </button>
@@ -102,7 +154,7 @@ function changeServings(delta: number) {
           </div>
         </div>
         <div class="recipe-form__save" :class="{ 'recipe-form__save--bar': layout === 'phone' }">
-          <UiButton type="submit" :loading="saving">Создать рецепт</UiButton>
+          <UiButton type="submit" :loading="saving">{{ saveLabel }}</UiButton>
         </div>
       </form>
     </template>

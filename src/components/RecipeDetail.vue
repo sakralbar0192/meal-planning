@@ -61,6 +61,10 @@ function confirmDelete() {
   deleteRecipe(props.id)
 }
 
+function goEdit() {
+  void router.push(`/recipes/${props.id}/edit`)
+}
+
 function columns(layout: AppLayout): boolean {
   return layout !== 'phone'
 }
@@ -75,7 +79,7 @@ function dialogLayout(layout: AppLayout): 'Stacked' | 'Inline' {
     <template #header="{ layout }">
       <div class="recipe-detail__bar" :class="`recipe-detail__bar--${layout}`">
         <router-link class="recipe-detail__back" to="/">‹ Рецепты</router-link>
-        <UiTextButton>Изменить</UiTextButton>
+        <UiTextButton @click="goEdit">Изменить</UiTextButton>
       </div>
     </template>
     <template #default="{ layout }">
