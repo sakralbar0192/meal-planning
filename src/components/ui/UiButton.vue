@@ -4,17 +4,25 @@ withDefaults(
     variant?: 'Primary' | 'Danger' | 'DangerSoft' | 'Muted'
     type?: 'button' | 'submit' | 'reset'
     disabled?: boolean
+    loading?: boolean
   }>(),
   {
     variant: 'Primary',
     type: 'button',
     disabled: false,
+    loading: false,
   },
 )
 </script>
 
 <template>
-  <button class="ui-button" :class="`ui-button--${variant}`" :type="type" :disabled="disabled">
+  <button
+    class="ui-button"
+    :class="[`ui-button--${variant}`, { 'ui-button--loading': loading }]"
+    :type="type"
+    :disabled="disabled || loading"
+    :aria-busy="loading || undefined"
+  >
     <slot />
   </button>
 </template>
@@ -37,10 +45,14 @@ withDefaults(
   border-color: var(--editor-border-strong);
 }
 
-.ui-button:disabled {
+.ui-button:disabled:not(.ui-button--loading) {
   background: var(--editor-bg-disabled);
   color: var(--editor-text-disabled);
   cursor: not-allowed;
+}
+
+.ui-button--loading {
+  cursor: wait;
 }
 
 .ui-button--Primary {
