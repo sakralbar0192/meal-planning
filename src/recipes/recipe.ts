@@ -46,6 +46,16 @@ export function createRecipe(draft: RecipeDraft, id: string): Recipe {
   }
 }
 
+export function updateRecipeMeta(recipe: Recipe, draft: RecipeDraft): Recipe {
+  return {
+    ...recipe,
+    title: draft.title.trim(),
+    description: draft.description.trim(),
+    servings: draft.servings,
+    minutes: draft.minutes,
+  }
+}
+
 export function deleteConfirmText(title: string): string {
   return `«${title}» будет удалена без возможности восстановления.`
 }
