@@ -33,12 +33,18 @@ function cardLayout(layout: AppLayout): 'Row' | 'Tile' | 'Panel' {
 function openRecipe(id: string) {
   void router.push(`/recipes/${id}`)
 }
+
+function openCreate() {
+  void router.push('/recipes/new')
+}
 </script>
 
 <template>
   <AppFrame title="Рецепты" :subtitle="desktopLabel">
     <template #action="{ layout }">
-      <UiButton>{{ layout === 'phone' ? '+ Новый' : '+ Новый рецепт' }}</UiButton>
+      <UiButton @click="openCreate">{{
+        layout === 'phone' ? '+ Новый' : '+ Новый рецепт'
+      }}</UiButton>
     </template>
     <template #extra>
       <UiSearch v-model="query" />
