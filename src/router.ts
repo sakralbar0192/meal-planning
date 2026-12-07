@@ -17,6 +17,14 @@ export const router = createRouter({
       component: RecipeForm,
     },
     {
+      path: '/recipes/:id/edit',
+      component: RecipeForm,
+      props: (route) => ({
+        id: String(route.params.id),
+        recipes: recipeCollection,
+      }),
+    },
+    {
       path: '/recipes/:id',
       component: RecipeDetail,
       props: (route) => ({
