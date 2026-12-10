@@ -1,8 +1,22 @@
-import type { Ingredient, Step } from './recipe.ts'
+import type { Ingredient, Recipe, Step } from './recipe.ts'
 
 export const DEFAULT_SERVINGS = 4
 
 export const MIN_SERVINGS = 1
+
+export const BY_TASTE_AMOUNT = 'по вкусу'
+
+export const UNIT_CATALOG = [
+  'г',
+  'кг',
+  'мл',
+  'л',
+  'шт',
+  'пучок',
+  'зубчика',
+  'ст. л.',
+  'ч. л.',
+] as const
 
 export type AmountParts = {
   qty: string
@@ -36,9 +50,26 @@ export function ingredientNameError(name: string): string | undefined {
   return undefined
 }
 
+export function isByTasteAmount(amount: string): boolean {
+  return amount.trim().toLowerCase() === BY_TASTE_AMOUNT
+}
+
+export function ingredientQtyError(qty: string, byTaste: boolean): string | undefined {
+  if (byTaste) return undefined
+  if (qty.trim() === '') return 'Укажите количество'
+  return undefined
+}
+
+export function ingredientUnitError(unit: string, byTaste: boolean): string | undefined {
+  if (byTaste) return undefined
+  if (unit.trim() === '') return 'Укажите единицу'
+  return undefined
+}
+
 export function parseAmount(amount: string): AmountParts {
   const trimmed = amount.trim()
   if (trimmed === '') return { qty: '', unit: '' }
+  if (isByTasteAmount(trimmed)) return { qty: '', unit: '' }
   const match = trimmed.match(
     /^(\d+(?:[.,]\d+)?(?:\s*[-–—]\s*\d+(?:[.,]\d+)?)?)(?:\s+(.*))?$/u,
   )
@@ -58,12 +89,80 @@ export function buildIngredient(
   qty: string,
   unit: string,
   id: string,
+  byTaste = false,
 ): Ingredient {
   return {
     id,
     name: name.trim(),
-    amount: formatAmount(qty, unit),
+    amount: byTaste ? BY_TASTE_AMOUNT : formatAmount(qty, unit),
   }
+}
+
+export function filterSuggestions(query: string, items: readonly string[]): string[] {
+  const trimmed = query.trim().toLowerCase()
+  if (trimmed === '') return []
+  return items.filter((item) => {
+    const value = item.trim()
+    if (value === '') return false
+    const lower = value.toLowerCase()
+    return lower.includes(trimmed) && lower !== trimmed
+  })
+}
+
+export function uniqueIngredientNames(
+  recipes: readonly Recipe[],
+  draft: readonly Ingredient[] = [],
+): string[] {
+  const seen = new Set<string>()
+  const names: string[] = []
+  for (const recipe of recipes) {
+    for (const ingredient of recipe.ingredients) {
+      const name = ingredient.name.trim()
+      if (name === '') continue
+      const key = name.toLowerCase()
+      if (seen.has(key)) continue
+      seen.add(key)
+      names.push(name)
+    }
+  }
+  for (const ingredient of draft) {
+    const name = ingredient.name.trim()
+    if (name === '') continue
+    const key = name.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    names.push(name)
+  }
+  return names
+}
+
+export function uniqueUnits(
+  recipes: readonly Recipe[],
+  seed: readonly string[] = UNIT_CATALOG,
+  draft: readonly Ingredient[] = [],
+): string[] {
+  const seen = new Set<string>()
+  const units: string[] = []
+  function add(raw: string) {
+    const unit = raw.trim()
+    if (unit === '' || isByTasteAmount(unit)) return
+    const key = unit.toLowerCase()
+    if (seen.has(key)) return
+    seen.add(key)
+    units.push(unit)
+  }
+  for (const unit of seed) add(unit)
+  for (const recipe of recipes) {
+    for (const ingredient of recipe.ingredients) {
+      if (isByTasteAmount(ingredient.amount)) continue
+      add(parseAmount(ingredient.amount).unit)
+    }
+  }
+  for (const ingredient of draft) {
+    if (isByTasteAmount(ingredient.amount)) continue
+    add(parseAmount(ingredient.amount).unit)
+  }
+  return units
 }
 
 export function upsertIngredient(
