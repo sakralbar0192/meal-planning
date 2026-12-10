@@ -30,9 +30,13 @@ export function titleError(title: string): string | undefined {
 
 export function minutesError(raw: string): string | undefined {
   const trimmed = raw.trim()
-  if (trimmed === '') return undefined
+  if (trimmed === '') return 'Укажите время'
   if (!/^\d+$/.test(trimmed)) return 'Введите целое число минут'
   return undefined
+}
+
+export function sanitizeMinutes(raw: string): string {
+  return raw.replace(/\D/g, '')
 }
 
 export function stepServings(value: number, delta: number): number {
@@ -104,9 +108,15 @@ export function filterSuggestions(query: string, items: readonly string[]): stri
   return items.filter((item) => {
     const value = item.trim()
     if (value === '') return false
-    const lower = value.toLowerCase()
-    return lower.includes(trimmed) && lower !== trimmed
+    return value.toLowerCase().includes(trimmed)
   })
+}
+
+export function qtySuggestions(query: string): string[] {
+  const trimmed = query.trim().toLowerCase()
+  if (trimmed === '') return [BY_TASTE_AMOUNT]
+  if (BY_TASTE_AMOUNT.includes(trimmed)) return [BY_TASTE_AMOUNT]
+  return []
 }
 
 export function uniqueIngredientNames(

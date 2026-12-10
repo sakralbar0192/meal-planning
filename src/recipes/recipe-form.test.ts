@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
+  BY_TASTE_AMOUNT,
   DEFAULT_SERVINGS,
   buildIngredient,
   buildStep,
@@ -9,7 +10,10 @@ import {
   ingredientsError,
   minutesError,
   parseAmount,
+  filterSuggestions,
   parseMinutes,
+  qtySuggestions,
+  sanitizeMinutes,
   removeIngredient,
   removeStep,
   stepServings,
@@ -37,9 +41,9 @@ describe('stepServings', () => {
 })
 
 describe('minutesError', () => {
-  it('accepts empty and whole minutes, rejects junk', () => {
-    assert.equal(minutesError(''), undefined)
-    assert.equal(minutesError('  '), undefined)
+  it('requires whole minutes and rejects empty or junk', () => {
+    assert.equal(minutesError(''), 'Укажите время')
+    assert.equal(minutesError('  '), 'Укажите время')
     assert.equal(minutesError('35'), undefined)
     assert.equal(minutesError(' 12 '), undefined)
     assert.equal(minutesError('abc'), 'Введите целое число минут')
@@ -55,6 +59,16 @@ describe('parseMinutes', () => {
     assert.equal(parseMinutes('  '), 0)
     assert.equal(parseMinutes('35'), 35)
     assert.equal(parseMinutes(' 12 '), 12)
+  })
+})
+
+describe('sanitizeMinutes', () => {
+  it('keeps only digits', () => {
+    assert.equal(sanitizeMinutes('35'), '35')
+    assert.equal(sanitizeMinutes('3a5м'), '35')
+    assert.equal(sanitizeMinutes('abc'), '')
+    assert.equal(sanitizeMinutes('1.5'), '15')
+    assert.equal(sanitizeMinutes(''), '')
   })
 })
 
@@ -96,6 +110,25 @@ describe('formatAmount', () => {
     assert.equal(formatAmount('', 'пучок'), 'пучок')
     assert.equal(formatAmount('3', ''), '3')
     assert.equal(formatAmount('  ', '  '), '')
+  })
+})
+
+describe('filterSuggestions', () => {
+  it('keeps exact matches and other containing options', () => {
+    assert.deepEqual(filterSuggestions('г', ['г', 'кг', 'мл']), ['г', 'кг'])
+    assert.deepEqual(filterSuggestions('шт', ['г', 'шт', 'пучок']), ['шт'])
+    assert.deepEqual(filterSuggestions('', ['г', 'кг']), [])
+  })
+})
+
+describe('qtySuggestions', () => {
+  it('always offers by-taste for empty, partial, or exact qty', () => {
+    assert.deepEqual(qtySuggestions(''), [BY_TASTE_AMOUNT])
+    assert.deepEqual(qtySuggestions('  '), [BY_TASTE_AMOUNT])
+    assert.deepEqual(qtySuggestions('по'), [BY_TASTE_AMOUNT])
+    assert.deepEqual(qtySuggestions('вкусу'), [BY_TASTE_AMOUNT])
+    assert.deepEqual(qtySuggestions(BY_TASTE_AMOUNT), [BY_TASTE_AMOUNT])
+    assert.deepEqual(qtySuggestions('4'), [])
   })
 })
 
