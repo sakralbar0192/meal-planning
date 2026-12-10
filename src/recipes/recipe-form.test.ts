@@ -2,10 +2,16 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   DEFAULT_SERVINGS,
+  buildIngredient,
+  formatAmount,
+  ingredientNameError,
   minutesError,
+  parseAmount,
   parseMinutes,
+  removeIngredient,
   stepServings,
   titleError,
+  upsertIngredient,
 } from './recipe-form.ts'
 
 describe('titleError', () => {
@@ -43,5 +49,78 @@ describe('parseMinutes', () => {
     assert.equal(parseMinutes('  '), 0)
     assert.equal(parseMinutes('35'), 35)
     assert.equal(parseMinutes(' 12 '), 12)
+  })
+})
+
+describe('ingredientNameError', () => {
+  it('asks for a name only when it is empty', () => {
+    assert.equal(ingredientNameError(''), 'Введите ингредиент')
+    assert.equal(ingredientNameError('   '), 'Введите ингредиент')
+    assert.equal(ingredientNameError('Помидоры'), undefined)
+  })
+})
+
+describe('parseAmount', () => {
+  it('splits leading quantity from the unit', () => {
+    assert.deepEqual(parseAmount('400 г'), { qty: '400', unit: 'г' })
+    assert.deepEqual(parseAmount('4 шт'), { qty: '4', unit: 'шт' })
+    assert.deepEqual(parseAmount('2 зубчика'), { qty: '2', unit: 'зубчика' })
+    assert.deepEqual(parseAmount('1,5 л'), { qty: '1,5', unit: 'л' })
+  })
+
+  it('keeps range quantities with the unit', () => {
+    assert.deepEqual(parseAmount('2-3 шт'), { qty: '2-3', unit: 'шт' })
+    assert.deepEqual(parseAmount('1,5-2 л'), { qty: '1,5-2', unit: 'л' })
+  })
+
+  it('keeps unit-only amounts without a quantity', () => {
+    assert.deepEqual(parseAmount('пучок'), { qty: '', unit: 'пучок' })
+    assert.deepEqual(parseAmount(''), { qty: '', unit: '' })
+  })
+
+  it('keeps unsafe splits in the unit field', () => {
+    assert.deepEqual(parseAmount('2-3шт'), { qty: '', unit: '2-3шт' })
+  })
+})
+
+describe('formatAmount', () => {
+  it('joins qty and unit and keeps single parts', () => {
+    assert.equal(formatAmount('400', 'г'), '400 г')
+    assert.equal(formatAmount(' 4 ', ' шт '), '4 шт')
+    assert.equal(formatAmount('', 'пучок'), 'пучок')
+    assert.equal(formatAmount('3', ''), '3')
+    assert.equal(formatAmount('  ', '  '), '')
+  })
+})
+
+describe('buildIngredient', () => {
+  it('trims the name and formats the amount', () => {
+    assert.deepEqual(buildIngredient('  Паста  ', '400', 'г', 'i1'), {
+      id: 'i1',
+      name: 'Паста',
+      amount: '400 г',
+    })
+  })
+})
+
+describe('upsertIngredient', () => {
+  it('appends a new ingredient and replaces an existing one', () => {
+    const first = { id: 'i1', name: 'Паста', amount: '400 г' }
+    const second = { id: 'i2', name: 'Базилик', amount: 'пучок' }
+    assert.deepEqual(upsertIngredient([], first), [first])
+    assert.deepEqual(upsertIngredient([first], second), [first, second])
+    assert.deepEqual(upsertIngredient([first, second], { ...first, amount: '500 г' }), [
+      { id: 'i1', name: 'Паста', amount: '500 г' },
+      second,
+    ])
+  })
+})
+
+describe('removeIngredient', () => {
+  it('drops the ingredient with the given id', () => {
+    const first = { id: 'i1', name: 'Паста', amount: '400 г' }
+    const second = { id: 'i2', name: 'Базилик', amount: 'пучок' }
+    assert.deepEqual(removeIngredient([first, second], 'i1'), [second])
+    assert.deepEqual(removeIngredient([first], 'missing'), [first])
   })
 })
