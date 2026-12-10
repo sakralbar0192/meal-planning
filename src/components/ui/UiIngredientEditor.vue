@@ -92,9 +92,7 @@ const nameMatches = computed(() =>
 )
 const qtyMatches = computed(() => (qtyOpen.value ? qtySuggestions(qty.value) : []))
 const unitMatches = computed(() =>
-  unitOpen.value && !byTaste.value
-    ? filterSuggestions(unit.value, props.unitSuggestions)
-    : [],
+  unitOpen.value && !byTaste.value ? filterSuggestions(unit.value, props.unitSuggestions) : [],
 )
 
 function applyQty(value: string) {

@@ -175,10 +175,7 @@ describe('stepTextError', () => {
 describe('ingredientsError', () => {
   it('asks for at least one ingredient', () => {
     assert.equal(ingredientsError([]), 'Добавьте ингредиент')
-    assert.equal(
-      ingredientsError([{ id: 'i1', name: 'Паста', amount: '400 г' }]),
-      undefined,
-    )
+    assert.equal(ingredientsError([{ id: 'i1', name: 'Паста', amount: '400 г' }]), undefined)
   })
 })
 

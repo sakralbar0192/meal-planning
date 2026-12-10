@@ -74,9 +74,7 @@ export function parseAmount(amount: string): AmountParts {
   const trimmed = amount.trim()
   if (trimmed === '') return { qty: '', unit: '' }
   if (isByTasteAmount(trimmed)) return { qty: '', unit: '' }
-  const match = trimmed.match(
-    /^(\d+(?:[.,]\d+)?(?:\s*[-–—]\s*\d+(?:[.,]\d+)?)?)(?:\s+(.*))?$/u,
-  )
+  const match = trimmed.match(/^(\d+(?:[.,]\d+)?(?:\s*[-–—]\s*\d+(?:[.,]\d+)?)?)(?:\s+(.*))?$/u)
   if (!match) return { qty: '', unit: trimmed }
   return { qty: match[1], unit: (match[2] ?? '').trim() }
 }
@@ -184,10 +182,7 @@ export function upsertIngredient(
   return ingredients.map((item, i) => (i === index ? ingredient : item))
 }
 
-export function removeIngredient(
-  ingredients: readonly Ingredient[],
-  id: string,
-): Ingredient[] {
+export function removeIngredient(ingredients: readonly Ingredient[], id: string): Ingredient[] {
   return ingredients.filter((item) => item.id !== id)
 }
 
