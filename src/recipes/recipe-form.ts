@@ -1,4 +1,4 @@
-import type { Ingredient } from './recipe.ts'
+import type { Ingredient, Step } from './recipe.ts'
 
 export const DEFAULT_SERVINGS = 4
 
@@ -84,4 +84,40 @@ export function removeIngredient(
 
 export function cloneIngredients(ingredients: readonly Ingredient[]): Ingredient[] {
   return ingredients.map((ingredient) => ({ ...ingredient }))
+}
+
+export function stepTextError(text: string): string | undefined {
+  if (text.trim() === '') return 'Введите шаг'
+  return undefined
+}
+
+export function ingredientsError(ingredients: readonly Ingredient[]): string | undefined {
+  if (ingredients.length === 0) return 'Добавьте ингредиент'
+  return undefined
+}
+
+export function stepsError(steps: readonly Step[]): string | undefined {
+  if (steps.length === 0) return 'Добавьте шаг'
+  return undefined
+}
+
+export function buildStep(text: string, id: string): Step {
+  return {
+    id,
+    text: text.trim(),
+  }
+}
+
+export function upsertStep(steps: readonly Step[], step: Step): Step[] {
+  const index = steps.findIndex((item) => item.id === step.id)
+  if (index === -1) return [...steps, step]
+  return steps.map((item, i) => (i === index ? step : item))
+}
+
+export function removeStep(steps: readonly Step[], id: string): Step[] {
+  return steps.filter((item) => item.id !== id)
+}
+
+export function cloneSteps(steps: readonly Step[]): Step[] {
+  return steps.map((step) => ({ ...step }))
 }

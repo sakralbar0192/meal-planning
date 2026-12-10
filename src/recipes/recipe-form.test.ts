@@ -3,15 +3,21 @@ import { describe, it } from 'node:test'
 import {
   DEFAULT_SERVINGS,
   buildIngredient,
+  buildStep,
   formatAmount,
   ingredientNameError,
+  ingredientsError,
   minutesError,
   parseAmount,
   parseMinutes,
   removeIngredient,
+  removeStep,
   stepServings,
+  stepTextError,
+  stepsError,
   titleError,
   upsertIngredient,
+  upsertStep,
 } from './recipe-form.ts'
 
 describe('titleError', () => {
@@ -122,5 +128,61 @@ describe('removeIngredient', () => {
     const second = { id: 'i2', name: 'Базилик', amount: 'пучок' }
     assert.deepEqual(removeIngredient([first, second], 'i1'), [second])
     assert.deepEqual(removeIngredient([first], 'missing'), [first])
+  })
+})
+
+describe('stepTextError', () => {
+  it('asks for text only when it is empty', () => {
+    assert.equal(stepTextError(''), 'Введите шаг')
+    assert.equal(stepTextError('   '), 'Введите шаг')
+    assert.equal(stepTextError('Сварить'), undefined)
+  })
+})
+
+describe('ingredientsError', () => {
+  it('asks for at least one ingredient', () => {
+    assert.equal(ingredientsError([]), 'Добавьте ингредиент')
+    assert.equal(
+      ingredientsError([{ id: 'i1', name: 'Паста', amount: '400 г' }]),
+      undefined,
+    )
+  })
+})
+
+describe('stepsError', () => {
+  it('asks for at least one step', () => {
+    assert.equal(stepsError([]), 'Добавьте шаг')
+    assert.equal(stepsError([{ id: 's1', text: 'Сварить' }]), undefined)
+  })
+})
+
+describe('buildStep', () => {
+  it('trims the step text', () => {
+    assert.deepEqual(buildStep('  Вскипятить воду  ', 's1'), {
+      id: 's1',
+      text: 'Вскипятить воду',
+    })
+  })
+})
+
+describe('upsertStep', () => {
+  it('appends a new step and replaces an existing one', () => {
+    const first = { id: 's1', text: 'Сварить' }
+    const second = { id: 's2', text: 'Обжарить' }
+    assert.deepEqual(upsertStep([], first), [first])
+    assert.deepEqual(upsertStep([first], second), [first, second])
+    assert.deepEqual(upsertStep([first, second], { ...first, text: 'Посолить' }), [
+      { id: 's1', text: 'Посолить' },
+      second,
+    ])
+  })
+})
+
+describe('removeStep', () => {
+  it('drops the step with the given id', () => {
+    const first = { id: 's1', text: 'Сварить' }
+    const second = { id: 's2', text: 'Обжарить' }
+    assert.deepEqual(removeStep([first, second], 's1'), [second])
+    assert.deepEqual(removeStep([first], 'missing'), [first])
   })
 })
