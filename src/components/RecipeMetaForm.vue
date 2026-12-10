@@ -26,6 +26,7 @@ function changeServings(delta: number) {
       label="Название"
       tone="Display"
       placeholder="Например, паста с томатами"
+      grow
       :error="titleError"
       :disabled="disabled"
     />
@@ -34,6 +35,7 @@ function changeServings(delta: number) {
       label="Описание"
       tone="Body"
       placeholder="Кратко о блюде"
+      grow
       :disabled="disabled"
     />
     <div class="recipe-meta-form__meta">
@@ -53,6 +55,7 @@ function changeServings(delta: number) {
         tone="Body"
         placeholder="например, 35"
         muted
+        digits
         :error="minutesError"
         :disabled="disabled"
       />

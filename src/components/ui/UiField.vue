@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { useId } from 'vue'
+import { nextTick, onMounted, ref, useId, watch } from 'vue'
+import { sanitizeMinutes } from '../../recipes/recipe-form.ts'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     label: string
     placeholder?: string
@@ -9,6 +10,9 @@ withDefaults(
     error?: string
     muted?: boolean
     disabled?: boolean
+    grow?: boolean
+    digits?: boolean
+    inputmode?: 'text' | 'numeric' | 'decimal' | 'tel' | 'email' | 'url' | 'search' | 'none'
   }>(),
   {
     placeholder: '',
@@ -16,12 +20,42 @@ withDefaults(
     error: '',
     muted: false,
     disabled: false,
+    grow: false,
+    digits: false,
+    inputmode: undefined,
   },
 )
 
 const model = defineModel<string>({ default: '' })
 
 const inputId = useId()
+const growEl = ref<HTMLTextAreaElement | null>(null)
+
+function syncGrowHeight() {
+  const el = growEl.value
+  if (!el || !props.grow) return
+  el.style.height = 'auto'
+  el.style.height = `${el.scrollHeight}px`
+}
+
+function onPlainInput(event: Event) {
+  const el = event.target as HTMLInputElement
+  if (!props.digits) {
+    model.value = el.value
+    return
+  }
+  const next = sanitizeMinutes(el.value)
+  if (el.value !== next) el.value = next
+  model.value = next
+}
+
+watch(model, () => {
+  void nextTick(syncGrowHeight)
+})
+
+onMounted(() => {
+  syncGrowHeight()
+})
 </script>
 
 <template>
@@ -29,20 +63,41 @@ const inputId = useId()
     class="ui-field"
     :class="[
       `ui-field--${tone}`,
-      { 'ui-field--error': error !== '', 'ui-field--muted': muted, 'ui-field--disabled': disabled },
+      {
+        'ui-field--error': error !== '',
+        'ui-field--muted': muted,
+        'ui-field--disabled': disabled,
+        'ui-field--grow': grow,
+      },
     ]"
   >
     <label class="ui-field__card" :for="inputId">
       <span class="ui-field__label">{{ label }}</span>
-      <input
+      <textarea
+        v-if="grow"
         :id="inputId"
+        ref="growEl"
         v-model="model"
-        class="ui-field__input"
-        type="text"
+        class="ui-field__input ui-field__input--grow"
+        rows="1"
         :placeholder="placeholder"
         :disabled="disabled"
         :aria-invalid="error !== '' || undefined"
         :aria-describedby="error !== '' ? `${inputId}-error` : undefined"
+        @input="syncGrowHeight"
+      />
+      <input
+        v-else
+        :id="inputId"
+        class="ui-field__input"
+        type="text"
+        :value="model"
+        :inputmode="inputmode ?? (digits ? 'numeric' : undefined)"
+        :placeholder="placeholder"
+        :disabled="disabled"
+        :aria-invalid="error !== '' || undefined"
+        :aria-describedby="error !== '' ? `${inputId}-error` : undefined"
+        @input="onPlainInput"
       />
     </label>
     <p v-if="error !== ''" :id="`${inputId}-error`" class="ui-field__error">{{ error }}</p>
@@ -112,11 +167,20 @@ const inputId = useId()
 .ui-field__input {
   width: 100%;
   padding: 0;
+  border: 0;
+  background: transparent;
   font-size: var(--text-body-size);
   font-weight: var(--text-body-weight);
   line-height: var(--text-body-line);
   color: var(--editor-text-primary);
   outline: none;
+}
+
+.ui-field__input--grow {
+  display: block;
+  overflow: hidden;
+  resize: none;
+  field-sizing: content;
 }
 
 .ui-field--Display .ui-field__input {
