@@ -35,12 +35,17 @@ const servings = computed(() => (recipe.value ? servingsLabel(recipe.value.servi
 const confirmText = computed(() => (recipe.value ? deleteConfirmText(recipe.value.title) : ''))
 
 const confirming = ref(false)
+const deleting = ref(false)
+
+const deleteLabel = computed(() => (deleting.value ? 'Удаление…' : 'Удалить рецепт'))
 
 function openConfirm() {
+  if (deleting.value) return
   confirming.value = true
 }
 
 function closeConfirm() {
+  if (deleting.value) return
   confirming.value = false
 }
 
@@ -58,10 +63,14 @@ onUnmounted(() => {
 })
 
 function confirmDelete() {
+  if (deleting.value) return
+  deleting.value = true
   deleteRecipe(props.id)
+  void router.push('/')
 }
 
 function goEdit() {
+  if (deleting.value) return
   void router.push(`/recipes/${props.id}/edit`)
 }
 
@@ -79,7 +88,7 @@ function dialogLayout(layout: AppLayout): 'Stacked' | 'Inline' {
     <template #header="{ layout }">
       <div class="recipe-detail__bar" :class="`recipe-detail__bar--${layout}`">
         <router-link class="recipe-detail__back" to="/">‹ Рецепты</router-link>
-        <UiTextButton @click="goEdit">Изменить</UiTextButton>
+        <UiTextButton :disabled="deleting" @click="goEdit">Изменить</UiTextButton>
       </div>
     </template>
     <template #default="{ layout }">
@@ -119,7 +128,9 @@ function dialogLayout(layout: AppLayout): 'Stacked' | 'Inline' {
           class="recipe-detail__delete"
           :class="{ 'recipe-detail__delete--hug': layout === 'desktop' }"
         >
-          <UiButton variant="DangerSoft" @click="openConfirm">Удалить рецепт</UiButton>
+          <UiButton variant="DangerSoft" :loading="deleting" @click="openConfirm">
+            {{ deleteLabel }}
+          </UiButton>
         </div>
       </div>
       <div
@@ -131,6 +142,7 @@ function dialogLayout(layout: AppLayout): 'Stacked' | 'Inline' {
           title="Удалить рецепт?"
           :body="confirmText"
           :layout="dialogLayout(layout)"
+          :loading="deleting"
           @cancel="closeConfirm"
           @confirm="confirmDelete"
         />

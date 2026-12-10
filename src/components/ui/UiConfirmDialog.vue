@@ -1,12 +1,18 @@
 <script setup lang="ts">
-import { useId } from 'vue'
+import { computed, useId } from 'vue'
 import UiButton from './UiButton.vue'
 
-defineProps<{
-  title: string
-  body: string
-  layout: 'Stacked' | 'Inline'
-}>()
+const props = withDefaults(
+  defineProps<{
+    title: string
+    body: string
+    layout: 'Stacked' | 'Inline'
+    loading?: boolean
+  }>(),
+  {
+    loading: false,
+  },
+)
 
 const emit = defineEmits<{
   cancel: []
@@ -15,6 +21,7 @@ const emit = defineEmits<{
 
 const titleId = useId()
 const bodyId = useId()
+const confirmLabel = computed(() => (props.loading ? 'Удаление…' : 'Удалить'))
 </script>
 
 <template>
@@ -29,11 +36,21 @@ const bodyId = useId()
     <h2 :id="titleId" class="ui-confirm-dialog__title">{{ title }}</h2>
     <p :id="bodyId" class="ui-confirm-dialog__body">{{ body }}</p>
     <div class="ui-confirm-dialog__actions">
-      <UiButton class="ui-confirm-dialog__cancel" variant="Muted" @click="emit('cancel')">
+      <UiButton
+        class="ui-confirm-dialog__cancel"
+        variant="Muted"
+        :disabled="loading"
+        @click="emit('cancel')"
+      >
         Отмена
       </UiButton>
-      <UiButton class="ui-confirm-dialog__confirm" variant="Danger" @click="emit('confirm')">
-        Удалить
+      <UiButton
+        class="ui-confirm-dialog__confirm"
+        variant="Danger"
+        :loading="loading"
+        @click="emit('confirm')"
+      >
+        {{ confirmLabel }}
       </UiButton>
     </div>
   </div>
