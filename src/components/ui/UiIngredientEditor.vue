@@ -151,6 +151,7 @@ defineExpose({ flushForSubmit })
         class="ui-ingredient-editor__input"
         :class="{ 'ui-ingredient-editor__input--error': nameErr !== undefined }"
         type="text"
+        placeholder="Например, помидоры"
         :disabled="disabled"
         :aria-invalid="nameErr !== undefined || undefined"
         :aria-describedby="nameErr !== undefined ? `${nameId}-error` : undefined"
@@ -200,6 +201,7 @@ defineExpose({ flushForSubmit })
           class="ui-ingredient-editor__input"
           :class="{ 'ui-ingredient-editor__input--error': qtyErr !== undefined }"
           type="text"
+          placeholder="4"
           :disabled="disabled"
           :aria-invalid="qtyErr !== undefined || undefined"
           :aria-describedby="qtyErr !== undefined ? `${qtyId}-error` : undefined"
@@ -217,6 +219,7 @@ defineExpose({ flushForSubmit })
           class="ui-ingredient-editor__input"
           :class="{ 'ui-ingredient-editor__input--error': unitErr !== undefined }"
           type="text"
+          placeholder="шт"
           :disabled="disabled"
           :aria-invalid="unitErr !== undefined || undefined"
           :aria-describedby="unitErr !== undefined ? `${unitId}-error` : undefined"
@@ -327,9 +330,17 @@ defineExpose({ flushForSubmit })
   border-color: var(--editor-border-danger);
 }
 
+.ui-ingredient-editor__input::placeholder {
+  color: var(--editor-text-placeholder);
+}
+
 .ui-ingredient-editor__input:disabled {
   color: var(--editor-text-disabled);
   cursor: not-allowed;
+}
+
+.ui-ingredient-editor__input:disabled::placeholder {
+  color: var(--editor-text-disabled);
 }
 
 .ui-ingredient-editor__error {
