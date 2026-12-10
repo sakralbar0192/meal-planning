@@ -71,6 +71,7 @@ defineExpose({ flushForSubmit })
         :id="textId"
         v-model="text"
         class="ui-step-editor__input"
+        :class="{ 'ui-step-editor__input--error': textErr !== undefined }"
         rows="3"
         :disabled="disabled"
         :aria-invalid="textErr !== undefined || undefined"
@@ -146,6 +147,11 @@ defineExpose({ flushForSubmit })
 
 .ui-step-editor__input:focus-visible {
   border-color: var(--editor-border-strong);
+}
+
+.ui-step-editor__input--error,
+.ui-step-editor__input--error:focus-visible {
+  border-color: var(--editor-border-danger);
 }
 
 .ui-step-editor__input:disabled {
