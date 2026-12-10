@@ -65,7 +65,7 @@ describe('deleteConfirmText', () => {
 })
 
 describe('createRecipe', () => {
-  it('trims fields and copies ingredients, steps stay empty', () => {
+  it('trims fields and copies ingredients and steps', () => {
     assert.deepEqual(
       createRecipe(
         {
@@ -74,6 +74,7 @@ describe('createRecipe', () => {
           servings: 2,
           minutes: 15,
           ingredients: [{ id: 'i1', name: '  Яйца  ', amount: '  3 шт  ' }],
+          steps: [{ id: 's1', text: '  Взбить яйца  ' }],
         },
         'omelette',
       ),
@@ -84,14 +85,14 @@ describe('createRecipe', () => {
         servings: 2,
         minutes: 15,
         ingredients: [{ id: 'i1', name: 'Яйца', amount: '3 шт' }],
-        steps: [],
+        steps: [{ id: 's1', text: 'Взбить яйца' }],
       },
     )
   })
 })
 
 describe('updateRecipeFromDraft', () => {
-  it('updates meta and ingredients and keeps steps unchanged', () => {
+  it('updates meta, ingredients and steps', () => {
     const recipe: Recipe = {
       id: 'pasta',
       title: 'Паста',
@@ -103,12 +104,14 @@ describe('updateRecipeFromDraft', () => {
     }
 
     const nextIngredients = [{ id: 'i2', name: '  Базилик  ', amount: '  пучок  ' }]
+    const nextSteps = [{ id: 's2', text: '  Обжарить  ' }]
     const updated = updateRecipeFromDraft(recipe, {
       title: '  Паста карбонара  ',
       description: '  Новое  ',
       servings: 2,
       minutes: 25,
       ingredients: nextIngredients,
+      steps: nextSteps,
     })
 
     assert.deepEqual(updated, {
@@ -118,9 +121,9 @@ describe('updateRecipeFromDraft', () => {
       servings: 2,
       minutes: 25,
       ingredients: [{ id: 'i2', name: 'Базилик', amount: 'пучок' }],
-      steps: recipe.steps,
+      steps: [{ id: 's2', text: 'Обжарить' }],
     })
-    assert.equal(updated.steps, recipe.steps)
     assert.notEqual(updated.ingredients, nextIngredients)
+    assert.notEqual(updated.steps, nextSteps)
   })
 })
