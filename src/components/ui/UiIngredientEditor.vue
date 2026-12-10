@@ -88,9 +88,7 @@ const nameMatches = computed(() =>
   nameOpen.value ? filterSuggestions(name.value, props.nameSuggestions) : [],
 )
 const unitMatches = computed(() =>
-  unitOpen.value && !byTaste.value
-    ? filterSuggestions(unit.value, props.unitSuggestions)
-    : [],
+  unitOpen.value && !byTaste.value ? filterSuggestions(unit.value, props.unitSuggestions) : [],
 )
 
 function setByTaste(value: boolean) {
@@ -131,7 +129,13 @@ function confirm(): boolean {
 
 function flushForSubmit(): boolean {
   if (props.disabled) return false
-  if (props.mode === 'add' && name.value.trim() === '' && !byTaste.value && qty.value.trim() === '' && unit.value.trim() === '') {
+  if (
+    props.mode === 'add' &&
+    name.value.trim() === '' &&
+    !byTaste.value &&
+    qty.value.trim() === '' &&
+    unit.value.trim() === ''
+  ) {
     emit('cancel')
     return true
   }

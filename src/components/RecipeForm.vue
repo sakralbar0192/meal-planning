@@ -33,9 +33,7 @@ const router = useRouter()
 
 const editing = computed(() => props.id !== undefined)
 const recipeSource = computed(() => props.recipes ?? recipeCollection)
-const recipe = computed(() =>
-  props.id ? findRecipe(recipeSource.value, props.id) : undefined,
-)
+const recipe = computed(() => (props.id ? findRecipe(recipeSource.value, props.id) : undefined))
 
 watch(
   () => [editing.value, recipe.value] as const,
@@ -101,10 +99,10 @@ const saveLabel = computed(() => {
   if (saving.value) return 'Сохранение…'
   return editing.value ? 'Сохранить' : 'Создать рецепт'
 })
-const nameSuggestions = computed(() =>
-  uniqueIngredientNames(recipeSource.value, ingredients.value),
+const nameSuggestions = computed(() => uniqueIngredientNames(recipeSource.value, ingredients.value))
+const unitSuggestions = computed(() =>
+  uniqueUnits(recipeSource.value, undefined, ingredients.value),
 )
-const unitSuggestions = computed(() => uniqueUnits(recipeSource.value, undefined, ingredients.value))
 
 function close() {
   if (editing.value && props.id) {
