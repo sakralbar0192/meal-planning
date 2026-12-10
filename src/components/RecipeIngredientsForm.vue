@@ -38,6 +38,8 @@ const editingIngredient = computed(() => {
   return ingredients.value.find((item) => item.id === current.id)
 })
 
+const showEmpty = computed(() => ingredients.value.length === 0 && panel.value === null)
+
 function ensureStartAdd() {
   if (props.startWithAdd && ingredients.value.length === 0 && panel.value === null) {
     panel.value = { kind: 'add' }
@@ -141,6 +143,9 @@ defineExpose({ flushForSubmit, resetPanel, ensureStartAdd })
         @cancel="closePanel"
         @save="saveIngredient"
       />
+      <div v-else-if="showEmpty" class="recipe-ingredients-form__empty">
+        Добавьте первый ингредиент
+      </div>
     </div>
   </section>
 </template>
@@ -185,5 +190,15 @@ defineExpose({ flushForSubmit, resetPanel, ensureStartAdd })
   flex-direction: column;
   gap: var(--space-12);
   overflow: visible;
+}
+
+.recipe-ingredients-form__empty {
+  padding: var(--space-12);
+  border-radius: var(--radius-8);
+  background: var(--editor-bg-field);
+  font-size: var(--text-meta-size);
+  font-weight: var(--text-meta-weight);
+  line-height: var(--text-meta-line);
+  color: var(--editor-text-placeholder);
 }
 </style>

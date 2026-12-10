@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
 import {
+  BY_TASTE_AMOUNT,
   UNIT_CATALOG,
   buildIngredient,
   filterSuggestions,
@@ -9,6 +10,7 @@ import {
   ingredientUnitError,
   isByTasteAmount,
   parseAmount,
+  qtySuggestions,
 } from '../../recipes/recipe-form.ts'
 import type { Ingredient } from '../../recipes/recipe.ts'
 import UiButton from './UiButton.vue'
@@ -41,24 +43,25 @@ const unit = ref('')
 const byTaste = ref(false)
 const submitted = ref(false)
 const nameOpen = ref(false)
+const qtyOpen = ref(false)
 const unitOpen = ref(false)
 
 const nameId = useId()
 const qtyId = useId()
 const unitId = useId()
-const byTasteId = useId()
 
 watch(
   () => [props.mode, props.ingredient?.id] as const,
   () => {
     submitted.value = false
     nameOpen.value = false
+    qtyOpen.value = false
     unitOpen.value = false
     if (props.mode === 'edit' && props.ingredient) {
       name.value = props.ingredient.name
       byTaste.value = isByTasteAmount(props.ingredient.amount)
       if (byTaste.value) {
-        qty.value = ''
+        qty.value = BY_TASTE_AMOUNT
         unit.value = ''
         return
       }
@@ -87,16 +90,17 @@ const confirmLabel = computed(() => (props.mode === 'edit' ? 'Сохранить
 const nameMatches = computed(() =>
   nameOpen.value ? filterSuggestions(name.value, props.nameSuggestions) : [],
 )
+const qtyMatches = computed(() => (qtyOpen.value ? qtySuggestions(qty.value) : []))
 const unitMatches = computed(() =>
   unitOpen.value && !byTaste.value
     ? filterSuggestions(unit.value, props.unitSuggestions)
     : [],
 )
 
-function setByTaste(value: boolean) {
-  byTaste.value = value
-  if (value) {
-    qty.value = ''
+function applyQty(value: string) {
+  qty.value = value
+  byTaste.value = isByTasteAmount(value)
+  if (byTaste.value) {
     unit.value = ''
     unitOpen.value = false
   }
@@ -107,15 +111,32 @@ function pickName(value: string) {
   nameOpen.value = false
 }
 
+function pickQty(value: string) {
+  applyQty(value)
+  qtyOpen.value = false
+}
+
+function clearByTaste() {
+  if (props.disabled) return
+  applyQty('')
+  qtyOpen.value = true
+}
+
 function pickUnit(value: string) {
   unit.value = value
   unitOpen.value = false
+}
+
+function onQtyInput() {
+  qtyOpen.value = true
+  applyQty(qty.value)
 }
 
 function confirm(): boolean {
   if (props.disabled) return false
   submitted.value = true
   nameOpen.value = false
+  qtyOpen.value = false
   unitOpen.value = false
   if (
     ingredientNameError(name.value) ||
@@ -131,7 +152,13 @@ function confirm(): boolean {
 
 function flushForSubmit(): boolean {
   if (props.disabled) return false
-  if (props.mode === 'add' && name.value.trim() === '' && !byTaste.value && qty.value.trim() === '' && unit.value.trim() === '') {
+  if (
+    props.mode === 'add' &&
+    name.value.trim() === '' &&
+    !byTaste.value &&
+    qty.value.trim() === '' &&
+    unit.value.trim() === ''
+  ) {
     emit('cancel')
     return true
   }
@@ -145,22 +172,26 @@ defineExpose({ flushForSubmit })
   <div class="ui-ingredient-editor">
     <div class="ui-ingredient-editor__field ui-ingredient-editor__field--suggest">
       <label class="ui-ingredient-editor__label" :for="nameId">Ингредиент</label>
-      <input
-        :id="nameId"
-        v-model="name"
-        class="ui-ingredient-editor__input"
-        :class="{ 'ui-ingredient-editor__input--error': nameErr !== undefined }"
-        type="text"
-        placeholder="Например, помидоры"
-        :disabled="disabled"
-        :aria-invalid="nameErr !== undefined || undefined"
-        :aria-describedby="nameErr !== undefined ? `${nameId}-error` : undefined"
-        autocomplete="off"
-        @focus="nameOpen = true"
-        @input="nameOpen = true"
-        @blur="nameOpen = false"
-        @keydown.enter.prevent="confirm"
-      />
+      <div
+        class="ui-ingredient-editor__control"
+        :class="{ 'ui-ingredient-editor__control--error': nameErr !== undefined }"
+      >
+        <input
+          :id="nameId"
+          v-model="name"
+          class="ui-ingredient-editor__input"
+          type="text"
+          placeholder="Например, помидоры"
+          :disabled="disabled"
+          :aria-invalid="nameErr !== undefined || undefined"
+          :aria-describedby="nameErr !== undefined ? `${nameId}-error` : undefined"
+          autocomplete="off"
+          @focus="nameOpen = true"
+          @input="nameOpen = true"
+          @blur="nameOpen = false"
+          @keydown.enter.prevent="confirm"
+        />
+      </div>
       <ul
         v-if="nameMatches.length > 0"
         class="ui-ingredient-editor__suggest"
@@ -182,53 +213,96 @@ defineExpose({ flushForSubmit })
         {{ nameErr }}
       </p>
     </div>
-    <label class="ui-ingredient-editor__by-taste" :for="byTasteId">
-      <input
-        :id="byTasteId"
-        type="checkbox"
-        :checked="byTaste"
-        :disabled="disabled"
-        @change="setByTaste(($event.target as HTMLInputElement).checked)"
-      />
-      <span>По вкусу</span>
-    </label>
-    <div v-if="!byTaste" class="ui-ingredient-editor__amount">
-      <div class="ui-ingredient-editor__field">
+    <div class="ui-ingredient-editor__amount">
+      <div class="ui-ingredient-editor__field ui-ingredient-editor__field--suggest">
         <label class="ui-ingredient-editor__label" :for="qtyId">Сколько</label>
-        <input
-          :id="qtyId"
-          v-model="qty"
-          class="ui-ingredient-editor__input"
-          :class="{ 'ui-ingredient-editor__input--error': qtyErr !== undefined }"
-          type="text"
-          placeholder="4"
-          :disabled="disabled"
-          :aria-invalid="qtyErr !== undefined || undefined"
-          :aria-describedby="qtyErr !== undefined ? `${qtyId}-error` : undefined"
-          @keydown.enter.prevent="confirm"
-        />
+        <div
+          class="ui-ingredient-editor__control"
+          :class="{ 'ui-ingredient-editor__control--error': qtyErr !== undefined }"
+        >
+          <input
+            :id="qtyId"
+            v-model="qty"
+            class="ui-ingredient-editor__input"
+            type="text"
+            placeholder="4"
+            :disabled="disabled"
+            :aria-invalid="qtyErr !== undefined || undefined"
+            :aria-describedby="qtyErr !== undefined ? `${qtyId}-error` : undefined"
+            autocomplete="off"
+            @focus="qtyOpen = true"
+            @input="onQtyInput"
+            @blur="qtyOpen = false"
+            @keydown.enter.prevent="confirm"
+          />
+          <button
+            v-if="byTaste"
+            class="ui-ingredient-editor__clear"
+            type="button"
+            aria-label="Сбросить количество"
+            :disabled="disabled"
+            @mousedown.prevent="clearByTaste"
+          >
+            <svg
+              class="ui-ingredient-editor__clear-icon"
+              width="16"
+              height="16"
+              viewBox="0 0 16 16"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M4 4L12 12M12 4L4 12"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+              />
+            </svg>
+          </button>
+        </div>
+        <ul
+          v-if="qtyMatches.length > 0"
+          class="ui-ingredient-editor__suggest"
+          role="listbox"
+          @mousedown.prevent
+        >
+          <li v-for="item in qtyMatches" :key="item">
+            <button
+              class="ui-ingredient-editor__suggest-item"
+              type="button"
+              role="option"
+              @mousedown.prevent="pickQty(item)"
+            >
+              {{ item }}
+            </button>
+          </li>
+        </ul>
         <p v-if="qtyErr !== undefined" :id="`${qtyId}-error`" class="ui-ingredient-editor__error">
           {{ qtyErr }}
         </p>
       </div>
-      <div class="ui-ingredient-editor__field ui-ingredient-editor__field--suggest">
+      <div v-if="!byTaste" class="ui-ingredient-editor__field ui-ingredient-editor__field--suggest">
         <label class="ui-ingredient-editor__label" :for="unitId">Единица</label>
-        <input
-          :id="unitId"
-          v-model="unit"
-          class="ui-ingredient-editor__input"
-          :class="{ 'ui-ingredient-editor__input--error': unitErr !== undefined }"
-          type="text"
-          placeholder="шт"
-          :disabled="disabled"
-          :aria-invalid="unitErr !== undefined || undefined"
-          :aria-describedby="unitErr !== undefined ? `${unitId}-error` : undefined"
-          autocomplete="off"
-          @focus="unitOpen = true"
-          @input="unitOpen = true"
-          @blur="unitOpen = false"
-          @keydown.enter.prevent="confirm"
-        />
+        <div
+          class="ui-ingredient-editor__control"
+          :class="{ 'ui-ingredient-editor__control--error': unitErr !== undefined }"
+        >
+          <input
+            :id="unitId"
+            v-model="unit"
+            class="ui-ingredient-editor__input"
+            type="text"
+            placeholder="шт"
+            :disabled="disabled"
+            :aria-invalid="unitErr !== undefined || undefined"
+            :aria-describedby="unitErr !== undefined ? `${unitId}-error` : undefined"
+            autocomplete="off"
+            @focus="unitOpen = true"
+            @input="unitOpen = true"
+            @blur="unitOpen = false"
+            @keydown.enter.prevent="confirm"
+          />
+        </div>
         <ul
           v-if="unitMatches.length > 0"
           class="ui-ingredient-editor__suggest"
@@ -308,26 +382,37 @@ defineExpose({ flushForSubmit })
   color: var(--editor-text-secondary);
 }
 
-.ui-ingredient-editor__input {
+.ui-ingredient-editor__control {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
   width: 100%;
   padding: var(--space-12);
   border: var(--stroke-1) solid transparent;
   border-radius: var(--radius-8);
   background: var(--editor-bg-field);
+}
+
+.ui-ingredient-editor__control:focus-within {
+  border-color: var(--editor-border-strong);
+}
+
+.ui-ingredient-editor__control--error,
+.ui-ingredient-editor__control--error:focus-within {
+  border-color: var(--editor-border-danger);
+}
+
+.ui-ingredient-editor__input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
   font-size: var(--text-body-size);
   font-weight: var(--text-body-weight);
   line-height: var(--text-body-line);
   color: var(--editor-text-primary);
   outline: none;
-}
-
-.ui-ingredient-editor__input:focus-visible {
-  border-color: var(--editor-border-strong);
-}
-
-.ui-ingredient-editor__input--error,
-.ui-ingredient-editor__input--error:focus-visible {
-  border-color: var(--editor-border-danger);
 }
 
 .ui-ingredient-editor__input::placeholder {
@@ -343,34 +428,45 @@ defineExpose({ flushForSubmit })
   color: var(--editor-text-disabled);
 }
 
+.ui-ingredient-editor__clear {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-4);
+  background: transparent;
+  color: var(--editor-text-secondary);
+  cursor: pointer;
+}
+
+.ui-ingredient-editor__clear:hover:not(:disabled) {
+  color: var(--editor-text-primary);
+}
+
+.ui-ingredient-editor__clear:focus-visible {
+  outline: var(--stroke-2) solid var(--editor-border-strong);
+  outline-offset: 1px;
+}
+
+.ui-ingredient-editor__clear:disabled {
+  color: var(--editor-text-disabled);
+  cursor: not-allowed;
+}
+
+.ui-ingredient-editor__clear-icon {
+  display: block;
+}
+
 .ui-ingredient-editor__error {
   margin: 0;
   font-size: var(--text-meta-size);
   font-weight: var(--text-meta-weight);
   line-height: var(--text-meta-line);
   color: var(--editor-text-danger);
-}
-
-.ui-ingredient-editor__by-taste {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-8);
-  font-size: var(--text-meta-size);
-  font-weight: var(--text-meta-weight);
-  line-height: var(--text-meta-line);
-  color: var(--editor-text-secondary);
-  cursor: pointer;
-}
-
-.ui-ingredient-editor__by-taste input {
-  width: 1rem;
-  height: 1rem;
-  accent-color: var(--editor-bg-accent);
-}
-
-.ui-ingredient-editor__by-taste:has(input:disabled) {
-  color: var(--editor-text-disabled);
-  cursor: not-allowed;
 }
 
 .ui-ingredient-editor__amount {
