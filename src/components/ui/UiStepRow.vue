@@ -1,12 +1,34 @@
 <script setup lang="ts">
-defineProps<{
-  number: number
-  text: string
+withDefaults(
+  defineProps<{
+    number: number
+    text: string
+    selectable?: boolean
+    disabled?: boolean
+  }>(),
+  {
+    selectable: false,
+    disabled: false,
+  },
+)
+
+defineEmits<{
+  select: []
 }>()
 </script>
 
 <template>
-  <div class="ui-step-row">
+  <button
+    v-if="selectable"
+    class="ui-step-row ui-step-row--selectable"
+    type="button"
+    :disabled="disabled"
+    @click="$emit('select')"
+  >
+    <span class="ui-step-row__badge">{{ number }}</span>
+    <span class="ui-step-row__text">{{ text }}</span>
+  </button>
+  <div v-else class="ui-step-row">
     <span class="ui-step-row__badge">{{ number }}</span>
     <span class="ui-step-row__text">{{ text }}</span>
   </div>
@@ -17,6 +39,32 @@ defineProps<{
   display: flex;
   align-items: flex-start;
   gap: var(--space-12);
+}
+
+.ui-step-row--selectable {
+  width: 100%;
+  padding: 0;
+  border: var(--stroke-2) solid transparent;
+  border-radius: var(--radius-4);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ui-step-row--selectable:hover:not(:disabled) .ui-step-row__text {
+  color: var(--editor-text-accent);
+}
+
+.ui-step-row--selectable:focus-visible {
+  border-color: var(--editor-border-strong);
+}
+
+.ui-step-row--selectable:disabled {
+  cursor: not-allowed;
+}
+
+.ui-step-row--selectable:disabled .ui-step-row__text {
+  color: var(--editor-text-disabled);
 }
 
 .ui-step-row__badge {
