@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, type ComponentPublicInstance } from 'vue'
+import { computed, onMounted, ref, type ComponentPublicInstance } from 'vue'
 import { removeIngredient, upsertIngredient } from '../recipes/recipe-form.ts'
 import type { Ingredient } from '../recipes/recipe.ts'
 import UiIngredientEditor from './ui/UiIngredientEditor.vue'
@@ -10,9 +10,22 @@ type IngredientPanel = { kind: 'add' } | { kind: 'edit'; id: string }
 
 const ingredients = defineModel<Ingredient[]>({ required: true })
 
-const props = defineProps<{
-  disabled?: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    disabled?: boolean
+    error?: string
+    startWithAdd?: boolean
+    nameSuggestions?: readonly string[]
+    unitSuggestions?: readonly string[]
+  }>(),
+  {
+    disabled: false,
+    error: undefined,
+    startWithAdd: false,
+    nameSuggestions: () => [],
+    unitSuggestions: () => [],
+  },
+)
 
 const panel = ref<IngredientPanel | null>(null)
 type IngredientEditorExpose = { flushForSubmit: () => boolean }
@@ -23,6 +36,16 @@ const editingIngredient = computed(() => {
   const current = panel.value
   if (current?.kind !== 'edit') return undefined
   return ingredients.value.find((item) => item.id === current.id)
+})
+
+function ensureStartAdd() {
+  if (props.startWithAdd && ingredients.value.length === 0 && panel.value === null) {
+    panel.value = { kind: 'add' }
+  }
+}
+
+onMounted(() => {
+  ensureStartAdd()
 })
 
 function bindIngredientEditor(el: Element | ComponentPublicInstance | null) {
@@ -65,7 +88,7 @@ function isEditingRow(id: string): boolean {
 
 function flushForSubmit(): boolean {
   if (panel.value === null) return true
-  if (ingredientEditor.value === null) return true
+  if (ingredientEditor.value === null) return false
   return ingredientEditor.value.flushForSubmit()
 }
 
@@ -73,7 +96,7 @@ function resetPanel() {
   panel.value = null
 }
 
-defineExpose({ flushForSubmit, resetPanel })
+defineExpose({ flushForSubmit, resetPanel, ensureStartAdd })
 </script>
 
 <template>
@@ -84,6 +107,7 @@ defineExpose({ flushForSubmit, resetPanel })
         + Ингредиент
       </UiTextButton>
     </div>
+    <p v-if="error" class="recipe-ingredients-form__error">{{ error }}</p>
     <div class="recipe-ingredients-form__list">
       <template v-for="ingredient in ingredients" :key="ingredient.id">
         <UiIngredientEditor
@@ -92,6 +116,8 @@ defineExpose({ flushForSubmit, resetPanel })
           mode="edit"
           :ingredient="editingIngredient"
           :disabled="disabled"
+          :name-suggestions="nameSuggestions"
+          :unit-suggestions="unitSuggestions"
           @cancel="closePanel"
           @save="saveIngredient"
           @remove="deleteIngredient"
@@ -110,6 +136,8 @@ defineExpose({ flushForSubmit, resetPanel })
         :ref="bindIngredientEditor"
         mode="add"
         :disabled="disabled"
+        :name-suggestions="nameSuggestions"
+        :unit-suggestions="unitSuggestions"
         @cancel="closePanel"
         @save="saveIngredient"
       />
@@ -126,6 +154,7 @@ defineExpose({ flushForSubmit, resetPanel })
   border: var(--stroke-1) solid var(--editor-border-subtle);
   border-radius: var(--radius-12);
   background: var(--editor-bg-surface);
+  overflow: visible;
 }
 
 .recipe-ingredients-form__header {
@@ -143,9 +172,18 @@ defineExpose({ flushForSubmit, resetPanel })
   color: var(--editor-text-primary);
 }
 
+.recipe-ingredients-form__error {
+  margin: 0;
+  font-size: var(--text-meta-size);
+  font-weight: var(--text-meta-weight);
+  line-height: var(--text-meta-line);
+  color: var(--editor-text-danger);
+}
+
 .recipe-ingredients-form__list {
   display: flex;
   flex-direction: column;
   gap: var(--space-12);
+  overflow: visible;
 }
 </style>
