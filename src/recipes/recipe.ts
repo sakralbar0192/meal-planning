@@ -24,6 +24,7 @@ export type RecipeDraft = {
   description: string
   servings: number
   minutes: number
+  ingredients: readonly Ingredient[]
 }
 
 export function findRecipe(recipes: readonly Recipe[], id: string): Recipe | undefined {
@@ -34,6 +35,14 @@ export function removeRecipe(recipes: readonly Recipe[], id: string): Recipe[] {
   return recipes.filter((recipe) => recipe.id !== id)
 }
 
+function normalizeIngredients(ingredients: readonly Ingredient[]): Ingredient[] {
+  return ingredients.map((ingredient) => ({
+    id: ingredient.id,
+    name: ingredient.name.trim(),
+    amount: ingredient.amount.trim(),
+  }))
+}
+
 export function createRecipe(draft: RecipeDraft, id: string): Recipe {
   return {
     id,
@@ -41,18 +50,19 @@ export function createRecipe(draft: RecipeDraft, id: string): Recipe {
     description: draft.description.trim(),
     servings: draft.servings,
     minutes: draft.minutes,
-    ingredients: [],
+    ingredients: normalizeIngredients(draft.ingredients),
     steps: [],
   }
 }
 
-export function updateRecipeMeta(recipe: Recipe, draft: RecipeDraft): Recipe {
+export function updateRecipeFromDraft(recipe: Recipe, draft: RecipeDraft): Recipe {
   return {
     ...recipe,
     title: draft.title.trim(),
     description: draft.description.trim(),
     servings: draft.servings,
     minutes: draft.minutes,
+    ingredients: normalizeIngredients(draft.ingredients),
   }
 }
 

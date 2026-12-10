@@ -5,7 +5,7 @@ import {
   deleteConfirmText,
   findRecipe,
   removeRecipe,
-  updateRecipeMeta,
+  updateRecipeFromDraft,
 } from './recipe.ts'
 import type { Recipe } from './recipe.ts'
 
@@ -65,7 +65,7 @@ describe('deleteConfirmText', () => {
 })
 
 describe('createRecipe', () => {
-  it('trims the title and description and starts with empty composition', () => {
+  it('trims fields and copies ingredients, steps stay empty', () => {
     assert.deepEqual(
       createRecipe(
         {
@@ -73,6 +73,7 @@ describe('createRecipe', () => {
           description: '  На завтрак  ',
           servings: 2,
           minutes: 15,
+          ingredients: [{ id: 'i1', name: '  Яйца  ', amount: '  3 шт  ' }],
         },
         'omelette',
       ),
@@ -82,15 +83,15 @@ describe('createRecipe', () => {
         description: 'На завтрак',
         servings: 2,
         minutes: 15,
-        ingredients: [],
+        ingredients: [{ id: 'i1', name: 'Яйца', amount: '3 шт' }],
         steps: [],
       },
     )
   })
 })
 
-describe('updateRecipeMeta', () => {
-  it('updates meta fields and keeps composition unchanged', () => {
+describe('updateRecipeFromDraft', () => {
+  it('updates meta and ingredients and keeps steps unchanged', () => {
     const recipe: Recipe = {
       id: 'pasta',
       title: 'Паста',
@@ -101,11 +102,13 @@ describe('updateRecipeMeta', () => {
       steps: [{ id: 's1', text: 'Сварить' }],
     }
 
-    const updated = updateRecipeMeta(recipe, {
+    const nextIngredients = [{ id: 'i2', name: '  Базилик  ', amount: '  пучок  ' }]
+    const updated = updateRecipeFromDraft(recipe, {
       title: '  Паста карбонара  ',
       description: '  Новое  ',
       servings: 2,
       minutes: 25,
+      ingredients: nextIngredients,
     })
 
     assert.deepEqual(updated, {
@@ -114,10 +117,10 @@ describe('updateRecipeMeta', () => {
       description: 'Новое',
       servings: 2,
       minutes: 25,
-      ingredients: recipe.ingredients,
+      ingredients: [{ id: 'i2', name: 'Базилик', amount: 'пучок' }],
       steps: recipe.steps,
     })
-    assert.equal(updated.ingredients, recipe.ingredients)
     assert.equal(updated.steps, recipe.steps)
+    assert.notEqual(updated.ingredients, nextIngredients)
   })
 })

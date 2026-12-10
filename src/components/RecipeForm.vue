@@ -5,17 +5,16 @@ import AppFrame from '../layout/AppFrame.vue'
 import { addRecipe, updateRecipe } from '../recipes/recipe-collection.ts'
 import {
   DEFAULT_SERVINGS,
-  MIN_SERVINGS,
+  cloneIngredients,
   minutesError,
   parseMinutes,
-  stepServings,
   titleError,
 } from '../recipes/recipe-form.ts'
 import { findRecipe } from '../recipes/recipe.ts'
-import type { Recipe } from '../recipes/recipe.ts'
+import type { Ingredient, Recipe } from '../recipes/recipe.ts'
+import RecipeIngredientsForm from './RecipeIngredientsForm.vue'
+import RecipeMetaForm from './RecipeMetaForm.vue'
 import UiButton from './ui/UiButton.vue'
-import UiField from './ui/UiField.vue'
-import UiStepper from './ui/UiStepper.vue'
 
 const props = defineProps<{
   id?: string
@@ -41,6 +40,8 @@ const title = ref('')
 const description = ref('')
 const servings = ref(DEFAULT_SERVINGS)
 const minutes = ref('')
+const ingredients = ref<Ingredient[]>([])
+const ingredientsForm = ref<{ flushForSubmit: () => boolean; resetPanel: () => void } | null>(null)
 const submitted = ref(false)
 const saving = ref(false)
 
@@ -48,13 +49,22 @@ watch(
   () => recipe.value?.id,
   (id) => {
     const found = recipe.value
-    if (!id || !found) return
+    ingredientsForm.value?.resetPanel()
+    submitted.value = false
+    saving.value = false
+    if (!id || !found) {
+      title.value = ''
+      description.value = ''
+      servings.value = DEFAULT_SERVINGS
+      minutes.value = ''
+      ingredients.value = []
+      return
+    }
     title.value = found.title
     description.value = found.description
     servings.value = found.servings
     minutes.value = found.minutes > 0 ? String(found.minutes) : ''
-    submitted.value = false
-    saving.value = false
+    ingredients.value = cloneIngredients(found.ingredients)
   },
   { immediate: true },
 )
@@ -74,6 +84,7 @@ function close() {
 
 function submit() {
   if (saving.value) return
+  if (ingredientsForm.value?.flushForSubmit() === false) return
   submitted.value = true
   if (titleError(title.value) || minutesError(minutes.value)) return
   saving.value = true
@@ -82,6 +93,7 @@ function submit() {
     description: description.value,
     servings: servings.value,
     minutes: parseMinutes(minutes.value),
+    ingredients: ingredients.value,
   }
   if (editing.value && props.id) {
     const updated = updateRecipe(props.id, draft)
@@ -95,10 +107,6 @@ function submit() {
   }
   const created = addRecipe(draft)
   void router.push(`/recipes/${created.id}`)
-}
-
-function changeServings(delta: number) {
-  servings.value = stepServings(servings.value, delta)
 }
 </script>
 
@@ -116,42 +124,20 @@ function changeServings(delta: number) {
     <template #default="{ layout }">
       <form class="recipe-form" :class="`recipe-form--${layout}`" @submit.prevent="submit">
         <div class="recipe-form__fields">
-          <UiField
-            v-model="title"
-            label="Название"
-            tone="Display"
-            placeholder="Например, паста с томатами"
-            :error="nameError"
+          <RecipeMetaForm
+            v-model:title="title"
+            v-model:description="description"
+            v-model:servings="servings"
+            v-model:minutes="minutes"
+            :title-error="nameError"
+            :minutes-error="timeError"
             :disabled="saving"
           />
-          <UiField
-            v-model="description"
-            label="Описание"
-            tone="Body"
-            placeholder="Кратко о блюде"
+          <RecipeIngredientsForm
+            ref="ingredientsForm"
+            v-model="ingredients"
             :disabled="saving"
           />
-          <div class="recipe-form__meta">
-            <div class="recipe-form__servings">
-              <span class="recipe-form__label">Порции</span>
-              <UiStepper
-                :value="servings"
-                :minus-disabled="servings <= MIN_SERVINGS"
-                :disabled="saving"
-                @minus="changeServings(-1)"
-                @plus="changeServings(1)"
-              />
-            </div>
-            <UiField
-              v-model="minutes"
-              label="Время, мин"
-              tone="Body"
-              placeholder="например, 35"
-              muted
-              :error="timeError"
-              :disabled="saving"
-            />
-          </div>
         </div>
         <div class="recipe-form__save" :class="{ 'recipe-form__save--bar': layout === 'phone' }">
           <UiButton type="submit" :loading="saving">{{ saveLabel }}</UiButton>
@@ -242,36 +228,6 @@ function changeServings(delta: number) {
   display: flex;
   flex-direction: column;
   gap: var(--space-16);
-}
-
-.recipe-form__meta {
-  display: flex;
-  align-items: stretch;
-  gap: var(--space-12);
-}
-
-.recipe-form__meta > * {
-  flex: 1;
-  min-width: 0;
-}
-
-.recipe-form__servings {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
-  padding: var(--space-16);
-  border: var(--stroke-1) solid var(--editor-border-subtle);
-  border-radius: var(--radius-12);
-  background: var(--editor-bg-surface);
-}
-
-.recipe-form__label {
-  font-size: var(--text-label-size);
-  font-weight: var(--text-label-weight);
-  line-height: var(--text-label-line);
-  letter-spacing: var(--text-label-tracking);
-  text-transform: uppercase;
-  color: var(--editor-text-secondary);
 }
 
 .recipe-form__save {

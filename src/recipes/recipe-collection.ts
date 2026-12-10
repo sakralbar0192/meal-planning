@@ -1,5 +1,5 @@
 import { reactive } from 'vue'
-import { createRecipe, removeRecipe, updateRecipeMeta } from './recipe.ts'
+import { createRecipe, removeRecipe, updateRecipeFromDraft } from './recipe.ts'
 import type { Recipe, RecipeDraft } from './recipe.ts'
 import { sampleRecipes } from './sample-recipes.ts'
 
@@ -22,7 +22,7 @@ export function addRecipe(draft: RecipeDraft): Recipe {
 export function updateRecipe(id: string, draft: RecipeDraft): Recipe | undefined {
   const index = recipeCollection.findIndex((recipe) => recipe.id === id)
   if (index === -1) return undefined
-  const updated = updateRecipeMeta(recipeCollection[index], draft)
+  const updated = updateRecipeFromDraft(recipeCollection[index], draft)
   recipeCollection.splice(index, 1, updated)
   return updated
 }
