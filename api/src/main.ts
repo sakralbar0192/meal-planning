@@ -2,6 +2,9 @@ import 'reflect-metadata'
 import { NestFactory } from '@nestjs/core'
 import { AppModule } from './app.module'
 import { ApiExceptionFilter } from './common/api-exception.filter'
+import { loadEnvFiles } from './db/load-env'
+
+loadEnvFiles(['.env', '../.env'])
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule)
