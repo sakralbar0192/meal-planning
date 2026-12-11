@@ -1,5 +1,6 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put } from '@nestjs/common'
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common'
 import type { Recipe } from './recipe'
+import type { RecipeListPage } from './recipes-store'
 import { RecipesService } from './recipes.service'
 
 @Controller('recipes')
@@ -7,8 +8,22 @@ export class RecipesController {
   constructor(private readonly recipes: RecipesService) {}
 
   @Get()
-  list(): Promise<Recipe[]> {
-    return this.recipes.list()
+  list(
+    @Query('q') q?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+  ): Promise<RecipeListPage> {
+    return this.recipes.list({ q, page, pageSize })
+  }
+
+  @Get('ingredient-names')
+  listIngredientNames(): Promise<string[]> {
+    return this.recipes.listIngredientNames()
+  }
+
+  @Get('units')
+  listUnits(): Promise<string[]> {
+    return this.recipes.listUnits()
   }
 
   @Get(':id')

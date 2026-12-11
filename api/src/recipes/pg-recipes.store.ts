@@ -1,8 +1,9 @@
 import { Injectable, OnModuleInit } from '@nestjs/common'
 import type { PoolClient } from 'pg'
 import { Database } from '../db/database'
+import { extractUnit } from './recipe-amount'
 import { copyRecipe, type Ingredient, type Recipe, type Step } from './recipe'
-import type { RecipesStore } from './recipes-store'
+import type { RecipeListPage, RecipeListQuery, RecipesStore } from './recipes-store'
 import { sampleRecipes } from './sample-recipes'
 
 type RecipeRow = {
@@ -36,20 +37,44 @@ export class PgRecipesStore implements RecipesStore, OnModuleInit {
     await this.seedIfEmpty()
   }
 
-  async list(): Promise<Recipe[]> {
+  async list(query: RecipeListQuery): Promise<RecipeListPage> {
+    const params: unknown[] = []
+    let where = ''
+    if (query.q !== '') {
+      params.push(`%${query.q}%`)
+      where = `WHERE title ILIKE $${params.length}`
+    }
+
+    const countResult = await this.database.pool.query<{ count: string }>(
+      `SELECT COUNT(*)::text AS count FROM recipes ${where}`,
+      params,
+    )
+    const total = Number(countResult.rows[0]?.count ?? '0')
+    const offset = (query.page - 1) * query.pageSize
+
+    const listParams = [...params, query.pageSize, offset]
+    const limitIndex = params.length + 1
+    const offsetIndex = params.length + 2
     const recipesResult = await this.database.pool.query<RecipeRow>(
       `SELECT id, title, description, minutes, servings
        FROM recipes
-       ORDER BY title ASC`,
+       ${where}
+       ORDER BY title ASC
+       LIMIT $${limitIndex} OFFSET $${offsetIndex}`,
+      listParams,
     )
-    if (recipesResult.rows.length === 0) return []
+
+    if (recipesResult.rows.length === 0) {
+      return { items: [], total, page: query.page, pageSize: query.pageSize }
+    }
 
     const ids = recipesResult.rows.map((row) => row.id)
     const { ingredientsByRecipe, stepsByRecipe } = await this.loadChildren(ids)
-
-    return recipesResult.rows.map((row) =>
+    const items = recipesResult.rows.map((row) =>
       this.toRecipe(row, ingredientsByRecipe.get(row.id) ?? [], stepsByRecipe.get(row.id) ?? []),
     )
+
+    return { items, total, page: query.page, pageSize: query.pageSize }
   }
 
   async findById(id: string): Promise<Recipe | undefined> {
@@ -112,6 +137,35 @@ export class PgRecipesStore implements RecipesStore, OnModuleInit {
   async remove(id: string): Promise<boolean> {
     const result = await this.database.pool.query(`DELETE FROM recipes WHERE id = $1`, [id])
     return (result.rowCount ?? 0) > 0
+  }
+
+  async listIngredientNames(): Promise<string[]> {
+    const result = await this.database.pool.query<{ name: string }>(
+      `SELECT TRIM(name) AS name
+       FROM recipe_ingredients
+       WHERE TRIM(name) <> ''
+       GROUP BY TRIM(name)
+       ORDER BY MIN(LOWER(TRIM(name))) ASC`,
+    )
+    return result.rows.map((row) => row.name)
+  }
+
+  async listUnits(): Promise<string[]> {
+    const result = await this.database.pool.query<{ amount: string }>(
+      `SELECT amount FROM recipe_ingredients`,
+    )
+    const seen = new Set<string>()
+    const units: string[] = []
+    for (const row of result.rows) {
+      const unit = extractUnit(row.amount)
+      if (unit === '') continue
+      const key = unit.toLowerCase()
+      if (seen.has(key)) continue
+      seen.add(key)
+      units.push(unit)
+    }
+    units.sort((a, b) => a.localeCompare(b, 'ru', { sensitivity: 'base' }))
+    return units
   }
 
   private async seedIfEmpty(): Promise<void> {
