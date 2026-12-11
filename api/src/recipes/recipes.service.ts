@@ -1,47 +1,47 @@
-import { Injectable } from '@nestjs/common'
+import { Inject, Injectable } from '@nestjs/common'
 import { notFound } from '../common/api-error'
 import { createRecipe, updateRecipeFromDraft, type Recipe } from './recipe'
 import { parseRecipeDraft } from './recipe-validation'
-import { InMemoryRecipesStore } from './recipes.store'
+import { RECIPES_STORE, type RecipesStore } from './recipes-store'
 
 @Injectable()
 export class RecipesService {
-  constructor(private readonly store: InMemoryRecipesStore) {}
+  constructor(@Inject(RECIPES_STORE) private readonly store: RecipesStore) {}
 
-  list(): Recipe[] {
+  list(): Promise<Recipe[]> {
     return this.store.list()
   }
 
-  get(id: string): Recipe {
-    const recipe = this.store.findById(id)
+  async get(id: string): Promise<Recipe> {
+    const recipe = await this.store.findById(id)
     if (!recipe) {
       throw notFound('Рецепт не найден')
     }
     return recipe
   }
 
-  create(body: unknown): Recipe {
+  async create(body: unknown): Promise<Recipe> {
     const draft = parseRecipeDraft(body)
     const recipe = createRecipe(draft, crypto.randomUUID())
     return this.store.insert(recipe)
   }
 
-  update(id: string, body: unknown): Recipe {
-    const existing = this.store.findById(id)
+  async update(id: string, body: unknown): Promise<Recipe> {
+    const existing = await this.store.findById(id)
     if (!existing) {
       throw notFound('Рецепт не найден')
     }
     const draft = parseRecipeDraft(body)
     const updated = updateRecipeFromDraft(existing, draft)
-    const saved = this.store.replace(id, updated)
+    const saved = await this.store.replace(id, updated)
     if (!saved) {
       throw notFound('Рецепт не найден')
     }
     return saved
   }
 
-  remove(id: string): void {
-    if (!this.store.remove(id)) {
+  async remove(id: string): Promise<void> {
+    if (!(await this.store.remove(id))) {
       throw notFound('Рецепт не найден')
     }
   }

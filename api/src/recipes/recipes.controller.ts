@@ -7,29 +7,29 @@ export class RecipesController {
   constructor(private readonly recipes: RecipesService) {}
 
   @Get()
-  list(): Recipe[] {
+  list(): Promise<Recipe[]> {
     return this.recipes.list()
   }
 
   @Get(':id')
-  get(@Param('id') id: string): Recipe {
+  get(@Param('id') id: string): Promise<Recipe> {
     return this.recipes.get(id)
   }
 
   @Post()
   @HttpCode(201)
-  create(@Body() body: unknown): Recipe {
+  create(@Body() body: unknown): Promise<Recipe> {
     return this.recipes.create(body)
   }
 
   @Put(':id')
-  update(@Param('id') id: string, @Body() body: unknown): Recipe {
+  update(@Param('id') id: string, @Body() body: unknown): Promise<Recipe> {
     return this.recipes.update(id, body)
   }
 
   @Delete(':id')
   @HttpCode(204)
-  remove(@Param('id') id: string): void {
-    this.recipes.remove(id)
+  remove(@Param('id') id: string): Promise<void> {
+    return this.recipes.remove(id)
   }
 }
