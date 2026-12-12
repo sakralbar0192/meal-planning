@@ -9,7 +9,7 @@ export default withVueTs(
   },
   {
     name: 'app/files-to-ignore',
-    ignores: ['**/dist/**', '**/dist-ssr/**', '**/coverage/**'],
+    ignores: ['**/dist/**', '**/dist-ssr/**', '**/coverage/**', 'api/**'],
   },
   pluginVue.configs['flat/recommended'],
   vueTsConfigs.recommended,

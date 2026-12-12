@@ -1,28 +1,51 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AppFrame from '../layout/AppFrame.vue'
 import type { AppLayout } from '../layout/AppFrame.vue'
+import { loadRecipes, recipeCollection } from '../recipes/recipe-collection.ts'
+import { listStatus, recipeMeta } from '../recipes/recipe-list.ts'
 import UiButton from './ui/UiButton.vue'
 import UiRecipeCard from './ui/UiRecipeCard.vue'
 import UiSearch from './ui/UiSearch.vue'
-import { filterByTitle, listStatus, recipeMeta } from '../recipes/recipe-list.ts'
-import type { Recipe } from '../recipes/recipe.ts'
 
-const props = defineProps<{
-  recipes: readonly Recipe[]
-}>()
+const SEARCH_DEBOUNCE_MS = 300
 
 const router = useRouter()
-const query = ref('')
+const query = ref(recipeCollection.q)
 
-const visible = computed(() => filterByTitle(props.recipes, query.value))
+let debounceTimer: number | undefined
 
-const status = computed(() => listStatus(visible.value.length, query.value, false))
+onMounted(() => {
+  void loadRecipes().catch(() => undefined)
+})
 
-const desktopLabel = computed(() => listStatus(visible.value.length, query.value, true).label)
+watch(query, (value) => {
+  if (debounceTimer !== undefined) window.clearTimeout(debounceTimer)
+  debounceTimer = window.setTimeout(() => {
+    void loadRecipes({ q: value, page: 1 }).catch(() => undefined)
+  }, SEARCH_DEBOUNCE_MS)
+})
+
+onUnmounted(() => {
+  if (debounceTimer !== undefined) window.clearTimeout(debounceTimer)
+})
+
+const status = computed(() => listStatus(recipeCollection.total, recipeCollection.q, false))
+
+const desktopLabel = computed(
+  () => listStatus(recipeCollection.total, recipeCollection.q, true).label,
+)
 
 const emptyHint = computed(() => (status.value.kind === 'empty' ? status.value.hint : ''))
+
+const pageCount = computed(() =>
+  Math.max(1, Math.ceil(recipeCollection.total / recipeCollection.pageSize) || 1),
+)
+
+const canPrev = computed(() => recipeCollection.page > 1)
+const canNext = computed(() => recipeCollection.page < pageCount.value)
+const showPager = computed(() => recipeCollection.total > recipeCollection.pageSize)
 
 function cardLayout(layout: AppLayout): 'Row' | 'Tile' | 'Panel' {
   if (layout === 'desktop') return 'Tile'
@@ -36,6 +59,16 @@ function openRecipe(id: string) {
 
 function openCreate() {
   void router.push('/recipes/new')
+}
+
+function goPrev() {
+  if (!canPrev.value || recipeCollection.loading) return
+  void loadRecipes({ page: recipeCollection.page - 1 }).catch(() => undefined)
+}
+
+function goNext() {
+  if (!canNext.value || recipeCollection.loading) return
+  void loadRecipes({ page: recipeCollection.page + 1 }).catch(() => undefined)
 }
 </script>
 
@@ -52,17 +85,44 @@ function openCreate() {
     <template #default="{ layout }">
       <div class="recipe-list" :class="`recipe-list--${layout}`">
         <p v-if="layout !== 'desktop'" class="recipe-list__status">{{ status.label }}</p>
-        <p v-if="emptyHint" class="recipe-list__status">{{ emptyHint }}</p>
-        <div v-if="status.kind === 'filled'" class="recipe-list__grid">
-          <UiRecipeCard
-            v-for="recipe in visible"
-            :key="recipe.id"
-            :title="recipe.title"
-            :meta="recipeMeta(recipe)"
-            :layout="cardLayout(layout)"
-            @click="openRecipe(recipe.id)"
-          />
-        </div>
+        <p v-if="recipeCollection.loading" class="recipe-list__status">Загрузка…</p>
+        <p v-else-if="recipeCollection.error" class="recipe-list__error">
+          {{ recipeCollection.error }}
+        </p>
+        <template v-else>
+          <p v-if="emptyHint" class="recipe-list__status">{{ emptyHint }}</p>
+          <div v-if="status.kind === 'filled'" class="recipe-list__grid">
+            <UiRecipeCard
+              v-for="recipe in recipeCollection.items"
+              :key="recipe.id"
+              :title="recipe.title"
+              :meta="recipeMeta(recipe)"
+              :layout="cardLayout(layout)"
+              @click="openRecipe(recipe.id)"
+            />
+          </div>
+          <div v-if="showPager" class="recipe-list__pager">
+            <button
+              class="recipe-list__page-btn"
+              type="button"
+              :disabled="!canPrev || recipeCollection.loading"
+              @click="goPrev"
+            >
+              Назад
+            </button>
+            <span class="recipe-list__page-label">
+              {{ recipeCollection.page }} / {{ pageCount }}
+            </span>
+            <button
+              class="recipe-list__page-btn"
+              type="button"
+              :disabled="!canNext || recipeCollection.loading"
+              @click="goNext"
+            >
+              Вперёд
+            </button>
+          </div>
+        </template>
       </div>
     </template>
   </AppFrame>
@@ -82,12 +142,18 @@ function openCreate() {
   gap: var(--space-16);
 }
 
-.recipe-list__status {
+.recipe-list__status,
+.recipe-list__error,
+.recipe-list__page-label {
   margin: 0;
   font-size: var(--text-meta-size);
   font-weight: var(--text-meta-weight);
   line-height: var(--text-meta-line);
   color: var(--editor-text-secondary);
+}
+
+.recipe-list__error {
+  color: var(--editor-text-danger);
 }
 
 .recipe-list__grid {
@@ -102,5 +168,36 @@ function openCreate() {
 .recipe-list--desktop .recipe-list__grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-16);
+}
+
+.recipe-list__pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-16);
+  margin-top: var(--space-8);
+}
+
+.recipe-list__page-btn {
+  border: var(--stroke-2) solid transparent;
+  border-radius: var(--radius-4);
+  font-size: var(--text-button-size);
+  font-weight: var(--text-button-weight);
+  line-height: var(--text-button-line);
+  color: var(--editor-text-accent);
+  background: transparent;
+}
+
+.recipe-list__page-btn:hover:not(:disabled) {
+  color: var(--editor-text-accent-hover);
+}
+
+.recipe-list__page-btn:disabled {
+  color: var(--editor-text-disabled);
+  cursor: not-allowed;
+}
+
+.recipe-list__page-btn:focus-visible {
+  border-color: var(--editor-border-strong);
 }
 </style>

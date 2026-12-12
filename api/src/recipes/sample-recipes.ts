@@ -1,4 +1,4 @@
-import type { Recipe } from './recipe.ts'
+import type { Recipe } from './recipe'
 
 const blank: Pick<Recipe, 'description' | 'ingredients' | 'steps'> = {
   description: '',

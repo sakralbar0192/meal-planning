@@ -121,26 +121,31 @@ export function uniqueIngredientNames(
   recipes: readonly Recipe[],
   draft: readonly Ingredient[] = [],
 ): string[] {
-  const seen = new Set<string>()
-  const names: string[] = []
+  const remote: string[] = []
   for (const recipe of recipes) {
     for (const ingredient of recipe.ingredients) {
-      const name = ingredient.name.trim()
-      if (name === '') continue
-      const key = name.toLowerCase()
-      if (seen.has(key)) continue
-      seen.add(key)
-      names.push(name)
+      remote.push(ingredient.name)
     }
   }
-  for (const ingredient of draft) {
-    const name = ingredient.name.trim()
-    if (name === '') continue
+  return mergeNameSuggestions(remote, draft)
+}
+
+export function mergeNameSuggestions(
+  remote: readonly string[],
+  draft: readonly Ingredient[] = [],
+): string[] {
+  const seen = new Set<string>()
+  const names: string[] = []
+  function add(raw: string) {
+    const name = raw.trim()
+    if (name === '') return
     const key = name.toLowerCase()
-    if (seen.has(key)) continue
+    if (seen.has(key)) return
     seen.add(key)
     names.push(name)
   }
+  for (const name of remote) add(name)
+  for (const ingredient of draft) add(ingredient.name)
   return names
 }
 
@@ -148,6 +153,21 @@ export function uniqueUnits(
   recipes: readonly Recipe[],
   seed: readonly string[] = UNIT_CATALOG,
   draft: readonly Ingredient[] = [],
+): string[] {
+  const remote: string[] = []
+  for (const recipe of recipes) {
+    for (const ingredient of recipe.ingredients) {
+      if (isByTasteAmount(ingredient.amount)) continue
+      remote.push(parseAmount(ingredient.amount).unit)
+    }
+  }
+  return mergeUnitSuggestions(remote, draft, seed)
+}
+
+export function mergeUnitSuggestions(
+  remote: readonly string[],
+  draft: readonly Ingredient[] = [],
+  seed: readonly string[] = UNIT_CATALOG,
 ): string[] {
   const seen = new Set<string>()
   const units: string[] = []
@@ -160,12 +180,7 @@ export function uniqueUnits(
     units.push(unit)
   }
   for (const unit of seed) add(unit)
-  for (const recipe of recipes) {
-    for (const ingredient of recipe.ingredients) {
-      if (isByTasteAmount(ingredient.amount)) continue
-      add(parseAmount(ingredient.amount).unit)
-    }
-  }
+  for (const unit of remote) add(unit)
   for (const ingredient of draft) {
     if (isByTasteAmount(ingredient.amount)) continue
     add(parseAmount(ingredient.amount).unit)

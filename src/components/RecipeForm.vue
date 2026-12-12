@@ -2,21 +2,26 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AppFrame from '../layout/AppFrame.vue'
-import { addRecipe, recipeCollection, updateRecipe } from '../recipes/recipe-collection.ts'
+import { addRecipe, updateRecipe } from '../recipes/recipe-collection.ts'
 import {
   DEFAULT_SERVINGS,
   cloneIngredients,
   cloneSteps,
   ingredientsError,
+  mergeNameSuggestions,
+  mergeUnitSuggestions,
   minutesError,
   parseMinutes,
   stepsError,
   titleError,
-  uniqueIngredientNames,
-  uniqueUnits,
 } from '../recipes/recipe-form.ts'
-import { findRecipe } from '../recipes/recipe.ts'
 import type { Ingredient, Recipe, Step } from '../recipes/recipe.ts'
+import {
+  getRecipe,
+  listIngredientNames,
+  listUnits,
+  RecipesApiError,
+} from '../recipes/recipes-api.ts'
 import RecipeIngredientsForm from './RecipeIngredientsForm.vue'
 import RecipeMetaForm from './RecipeMetaForm.vue'
 import RecipeStepsForm from './RecipeStepsForm.vue'
@@ -26,22 +31,14 @@ const SAVE_ERROR_TEXT = 'Не удалось сохранить. Попробу�
 
 const props = defineProps<{
   id?: string
-  recipes?: readonly Recipe[]
 }>()
 
 const router = useRouter()
 
 const editing = computed(() => props.id !== undefined)
-const recipeSource = computed(() => props.recipes ?? recipeCollection)
-const recipe = computed(() => (props.id ? findRecipe(recipeSource.value, props.id) : undefined))
-
-watch(
-  () => [editing.value, recipe.value] as const,
-  ([isEditing, found]) => {
-    if (isEditing && !found) void router.replace('/')
-  },
-  { immediate: true },
-)
+const recipe = ref<Recipe | null>(null)
+const loading = ref(false)
+const loadError = ref('')
 
 const title = ref('')
 const description = ref('')
@@ -59,34 +56,69 @@ const submitted = ref(false)
 const saving = ref(false)
 const saveError = ref('')
 
+const remoteNames = ref<string[]>([])
+const remoteUnits = ref<string[]>([])
+
 watch(
-  () => recipe.value?.id,
+  () => props.id,
   (id) => {
-    const found = recipe.value
-    ingredientsForm.value?.resetPanel()
-    stepsForm.value?.resetPanel()
-    submitted.value = false
-    saving.value = false
-    saveError.value = ''
-    if (!id || !found) {
-      title.value = ''
-      description.value = ''
-      servings.value = DEFAULT_SERVINGS
-      minutes.value = ''
-      ingredients.value = []
-      steps.value = []
-      void nextTick(() => ingredientsForm.value?.ensureStartAdd())
-      return
-    }
-    title.value = found.title
-    description.value = found.description
-    servings.value = found.servings
-    minutes.value = found.minutes > 0 ? String(found.minutes) : ''
-    ingredients.value = cloneIngredients(found.ingredients)
-    steps.value = cloneSteps(found.steps)
+    void bootstrap(id)
   },
   { immediate: true },
 )
+
+async function bootstrap(id: string | undefined) {
+  loading.value = true
+  loadError.value = ''
+  saveError.value = ''
+  submitted.value = false
+  saving.value = false
+  ingredientsForm.value?.resetPanel()
+  stepsForm.value?.resetPanel()
+
+  const suggestPromise = loadSuggestions()
+
+  if (!id) {
+    recipe.value = null
+    title.value = ''
+    description.value = ''
+    servings.value = DEFAULT_SERVINGS
+    minutes.value = ''
+    ingredients.value = []
+    steps.value = []
+    loading.value = false
+    await suggestPromise
+    void nextTick(() => ingredientsForm.value?.ensureStartAdd())
+    return
+  }
+
+  try {
+    const loaded = await getRecipe(id)
+    recipe.value = loaded
+    title.value = loaded.title
+    description.value = loaded.description
+    servings.value = loaded.servings
+    minutes.value = loaded.minutes > 0 ? String(loaded.minutes) : ''
+    ingredients.value = cloneIngredients(loaded.ingredients)
+    steps.value = cloneSteps(loaded.steps)
+  } catch (error) {
+    if (error instanceof RecipesApiError && error.status === 404) {
+      void router.replace('/')
+      return
+    }
+    loadError.value = error instanceof Error ? error.message : 'Не удалось загрузить рецепт'
+    recipe.value = null
+  } finally {
+    loading.value = false
+    await suggestPromise
+  }
+}
+
+async function loadSuggestions() {
+  const [namesResult, unitsResult] = await Promise.allSettled([listIngredientNames(), listUnits()])
+  remoteNames.value = namesResult.status === 'fulfilled' ? namesResult.value : []
+  remoteUnits.value = unitsResult.status === 'fulfilled' ? unitsResult.value : []
+}
 
 const nameError = computed(() => (submitted.value ? titleError(title.value) : undefined))
 const timeError = computed(() => (submitted.value ? minutesError(minutes.value) : undefined))
@@ -99,10 +131,9 @@ const saveLabel = computed(() => {
   if (saving.value) return 'Сохранение…'
   return editing.value ? 'Сохранить' : 'Создать рецепт'
 })
-const nameSuggestions = computed(() => uniqueIngredientNames(recipeSource.value, ingredients.value))
-const unitSuggestions = computed(() =>
-  uniqueUnits(recipeSource.value, undefined, ingredients.value),
-)
+const nameSuggestions = computed(() => mergeNameSuggestions(remoteNames.value, ingredients.value))
+const unitSuggestions = computed(() => mergeUnitSuggestions(remoteUnits.value, ingredients.value))
+const showForm = computed(() => !editing.value || recipe.value !== null)
 
 function close() {
   if (editing.value && props.id) {
@@ -112,8 +143,8 @@ function close() {
   void router.push('/')
 }
 
-function submit() {
-  if (saving.value) return
+async function submit() {
+  if (saving.value || loading.value) return
   saveError.value = ''
   if (ingredientsForm.value?.flushForSubmit() === false) return
   if (stepsForm.value?.flushForSubmit() === false) return
@@ -135,34 +166,46 @@ function submit() {
     ingredients: ingredients.value,
     steps: steps.value,
   }
-  if (editing.value && props.id) {
-    const updated = updateRecipe(props.id, draft)
-    if (!updated) {
-      saving.value = false
-      saveError.value = SAVE_ERROR_TEXT
+  try {
+    if (editing.value && props.id) {
+      const updated = await updateRecipe(props.id, draft)
+      void router.push(`/recipes/${updated.id}`)
       return
     }
-    void router.push(`/recipes/${updated.id}`)
-    return
+    const created = await addRecipe(draft)
+    void router.push(`/recipes/${created.id}`)
+  } catch (error) {
+    saving.value = false
+    saveError.value = error instanceof Error && error.message ? error.message : SAVE_ERROR_TEXT
   }
-  const created = addRecipe(draft)
-  void router.push(`/recipes/${created.id}`)
 }
 </script>
 
 <template>
-  <AppFrame v-if="!editing || recipe" title="">
+  <AppFrame title="">
     <template #header="{ layout }">
       <div class="recipe-form__bar" :class="`recipe-form__bar--${layout}`">
         <button class="recipe-form__close" type="button" @click="close">Закрыть</button>
         <h1 class="recipe-form__heading">{{ heading }}</h1>
-        <button class="recipe-form__done" type="button" :disabled="saving" @click="submit">
+        <button
+          class="recipe-form__done"
+          type="button"
+          :disabled="saving || loading || !showForm"
+          @click="submit"
+        >
           Готово
         </button>
       </div>
     </template>
     <template #default="{ layout }">
-      <form class="recipe-form" :class="`recipe-form--${layout}`" @submit.prevent="submit">
+      <p v-if="loading" class="recipe-form__status">Загрузка…</p>
+      <p v-else-if="loadError" class="recipe-form__save-error">{{ loadError }}</p>
+      <form
+        v-else-if="showForm"
+        class="recipe-form"
+        :class="`recipe-form--${layout}`"
+        @submit.prevent="submit"
+      >
         <div class="recipe-form__fields">
           <RecipeMetaForm
             v-model:title="title"
@@ -273,6 +316,14 @@ function submit() {
   font-weight: var(--text-title-weight);
   line-height: var(--text-title-line);
   color: var(--editor-text-primary);
+}
+
+.recipe-form__status {
+  margin: 0;
+  font-size: var(--text-meta-size);
+  font-weight: var(--text-meta-weight);
+  line-height: var(--text-meta-line);
+  color: var(--editor-text-secondary);
 }
 
 .recipe-form__fields {

@@ -1,0 +1,121 @@
+import { badRequest } from '../common/api-error'
+import type { Ingredient, RecipeDraft, Step } from './recipe'
+
+const MIN_SERVINGS = 1
+
+export function parseRecipeDraft(body: unknown): RecipeDraft {
+  if (!isRecord(body)) {
+    throw badRequest('Тело запроса должно быть объектом')
+  }
+
+  const title = requireString(body.title, 'Введите название')
+  const description = optionalString(body.description)
+  const minutes = requireMinutes(body.minutes)
+  const servings = requireServings(body.servings)
+  const ingredients = requireIngredients(body.ingredients)
+  const steps = requireSteps(body.steps)
+
+  return {
+    title,
+    description,
+    minutes,
+    servings,
+    ingredients,
+    steps,
+  }
+}
+
+function requireString(value: unknown, emptyMessage: string): string {
+  if (typeof value !== 'string') {
+    throw badRequest(emptyMessage)
+  }
+  const trimmed = value.trim()
+  if (trimmed === '') {
+    throw badRequest(emptyMessage)
+  }
+  return trimmed
+}
+
+function optionalString(value: unknown): string {
+  if (value === undefined || value === null) return ''
+  if (typeof value !== 'string') {
+    throw badRequest('Описание должно быть строкой')
+  }
+  return value.trim()
+}
+
+function requireMinutes(value: unknown): number {
+  if (value === undefined || value === null || value === '') {
+    throw badRequest('Укажите время')
+  }
+  if (typeof value === 'string') {
+    const trimmed = value.trim()
+    if (trimmed === '') throw badRequest('Укажите время')
+    if (!/^\d+$/.test(trimmed)) throw badRequest('Введите целое число минут')
+    return Number(trimmed)
+  }
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+    throw badRequest('Введите целое число минут')
+  }
+  return value
+}
+
+function requireServings(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < MIN_SERVINGS) {
+    throw badRequest('Укажите число порций')
+  }
+  return value
+}
+
+function requireIngredients(value: unknown): Ingredient[] {
+  if (!Array.isArray(value)) {
+    throw badRequest('Добавьте ингредиент')
+  }
+  if (value.length === 0) {
+    throw badRequest('Добавьте ингредиент')
+  }
+  return value.map((item, index) => parseIngredient(item, index))
+}
+
+function parseIngredient(value: unknown, index: number): Ingredient {
+  if (!isRecord(value)) {
+    throw badRequest(`Ингредиент ${index + 1}: неверный формат`)
+  }
+  const name = requireString(value.name, 'Введите ингредиент')
+  const amount = requireString(value.amount, 'Укажите количество')
+  const id = optionalId(value.id)
+  return { id, name, amount }
+}
+
+function requireSteps(value: unknown): Step[] {
+  if (!Array.isArray(value)) {
+    throw badRequest('Добавьте шаг')
+  }
+  if (value.length === 0) {
+    throw badRequest('Добавьте шаг')
+  }
+  return value.map((item, index) => parseStep(item, index))
+}
+
+function parseStep(value: unknown, index: number): Step {
+  if (!isRecord(value)) {
+    throw badRequest(`Шаг ${index + 1}: неверный формат`)
+  }
+  const text = requireString(value.text, 'Введите шаг')
+  const id = optionalId(value.id)
+  return { id, text }
+}
+
+function optionalId(value: unknown): string {
+  if (value === undefined || value === null || value === '') {
+    return crypto.randomUUID()
+  }
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw badRequest('Идентификатор должен быть непустой строкой')
+  }
+  return value.trim()
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}

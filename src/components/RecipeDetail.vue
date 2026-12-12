@@ -4,8 +4,9 @@ import { useRouter } from 'vue-router'
 import AppFrame from '../layout/AppFrame.vue'
 import type { AppLayout } from '../layout/AppFrame.vue'
 import { deleteRecipe } from '../recipes/recipe-collection.ts'
-import { deleteConfirmText, findRecipe } from '../recipes/recipe.ts'
+import { deleteConfirmText } from '../recipes/recipe.ts'
 import type { Recipe } from '../recipes/recipe.ts'
+import { getRecipe, RecipesApiError } from '../recipes/recipes-api.ts'
 import { servingsLabel, timeLabel } from '../recipes/recipe-list.ts'
 import UiButton from './ui/UiButton.vue'
 import UiConfirmDialog from './ui/UiConfirmDialog.vue'
@@ -15,32 +16,53 @@ import UiTextButton from './ui/UiTextButton.vue'
 
 const props = defineProps<{
   id: string
-  recipes: readonly Recipe[]
 }>()
 
 const router = useRouter()
 
-const recipe = computed(() => findRecipe(props.recipes, props.id))
-
-watch(
-  recipe,
-  (found) => {
-    if (!found) void router.replace('/')
-  },
-  { immediate: true },
-)
+const recipe = ref<Recipe | null>(null)
+const loading = ref(false)
+const loadError = ref('')
+const confirming = ref(false)
+const deleting = ref(false)
+const deleteError = ref('')
 
 const time = computed(() => (recipe.value ? timeLabel(recipe.value.minutes) : ''))
 const servings = computed(() => (recipe.value ? servingsLabel(recipe.value.servings) : ''))
 const confirmText = computed(() => (recipe.value ? deleteConfirmText(recipe.value.title) : ''))
-
-const confirming = ref(false)
-const deleting = ref(false)
-
 const deleteLabel = computed(() => (deleting.value ? 'Удаление…' : 'Удалить рецепт'))
+
+watch(
+  () => props.id,
+  (id) => {
+    void load(id)
+  },
+  { immediate: true },
+)
+
+async function load(id: string) {
+  loading.value = true
+  loadError.value = ''
+  recipe.value = null
+  confirming.value = false
+  deleting.value = false
+  deleteError.value = ''
+  try {
+    recipe.value = await getRecipe(id)
+  } catch (error) {
+    if (error instanceof RecipesApiError && error.status === 404) {
+      void router.replace('/')
+      return
+    }
+    loadError.value = error instanceof Error ? error.message : 'Не удалось загрузить рецепт'
+  } finally {
+    loading.value = false
+  }
+}
 
 function openConfirm() {
   if (deleting.value) return
+  deleteError.value = ''
   confirming.value = true
 }
 
@@ -62,11 +84,17 @@ onUnmounted(() => {
   window.removeEventListener('keydown', onEscape)
 })
 
-function confirmDelete() {
+async function confirmDelete() {
   if (deleting.value) return
   deleting.value = true
-  deleteRecipe(props.id)
-  void router.push('/')
+  deleteError.value = ''
+  try {
+    await deleteRecipe(props.id)
+    void router.push('/')
+  } catch (error) {
+    deleting.value = false
+    deleteError.value = error instanceof Error ? error.message : 'Не удалось удалить рецепт'
+  }
 }
 
 function goEdit() {
@@ -84,15 +112,17 @@ function dialogLayout(layout: AppLayout): 'Stacked' | 'Inline' {
 </script>
 
 <template>
-  <AppFrame v-if="recipe" title="">
+  <AppFrame title="">
     <template #header="{ layout }">
       <div class="recipe-detail__bar" :class="`recipe-detail__bar--${layout}`">
         <router-link class="recipe-detail__back" to="/">‹ Рецепты</router-link>
-        <UiTextButton :disabled="deleting" @click="goEdit">Изменить</UiTextButton>
+        <UiTextButton :disabled="deleting || !recipe" @click="goEdit">Изменить</UiTextButton>
       </div>
     </template>
     <template #default="{ layout }">
-      <div class="recipe-detail" :class="`recipe-detail--${layout}`">
+      <p v-if="loading" class="recipe-detail__status">Загрузка…</p>
+      <p v-else-if="loadError" class="recipe-detail__error">{{ loadError }}</p>
+      <div v-else-if="recipe" class="recipe-detail" :class="`recipe-detail--${layout}`">
         <section class="recipe-detail__hero">
           <h1 class="recipe-detail__title">{{ recipe.title }}</h1>
           <p v-if="recipe.description" class="recipe-detail__desc">{{ recipe.description }}</p>
@@ -131,10 +161,11 @@ function dialogLayout(layout: AppLayout): 'Stacked' | 'Inline' {
           <UiButton variant="DangerSoft" :loading="deleting" @click="openConfirm">
             {{ deleteLabel }}
           </UiButton>
+          <p v-if="deleteError" class="recipe-detail__error">{{ deleteError }}</p>
         </div>
       </div>
       <div
-        v-if="confirming"
+        v-if="confirming && recipe"
         class="recipe-detail__overlay"
         :class="`recipe-detail__overlay--${layout}`"
       >
@@ -175,6 +206,18 @@ function dialogLayout(layout: AppLayout): 'Stacked' | 'Inline' {
 }
 .recipe-detail__back:focus-visible {
   border-color: var(--editor-border-strong);
+}
+
+.recipe-detail__status,
+.recipe-detail__error {
+  margin: 0;
+  font-size: var(--text-meta-size);
+  font-weight: var(--text-meta-weight);
+  line-height: var(--text-meta-line);
+  color: var(--editor-text-secondary);
+}
+.recipe-detail__error {
+  color: var(--editor-text-danger);
 }
 
 .recipe-detail {
@@ -275,6 +318,8 @@ function dialogLayout(layout: AppLayout): 'Stacked' | 'Inline' {
 }
 .recipe-detail__delete {
   display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
 }
 .recipe-detail__delete :deep(.ui-button) {
   width: 100%;
