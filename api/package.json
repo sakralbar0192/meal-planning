@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "nest start --watch",
     "build": "nest build",
-    "start": "node dist/main.js"
+    "start": "node dist/main.js",
+    "test": "node --require ts-node/register --test src/recipes/recipe-validation.test.ts src/recipes/recipe-list-query.test.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.12",
