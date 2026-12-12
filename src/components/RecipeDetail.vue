@@ -27,6 +27,8 @@ const confirming = ref(false)
 const deleting = ref(false)
 const deleteError = ref('')
 
+let loadSequence = 0
+
 const time = computed(() => (recipe.value ? timeLabel(recipe.value.minutes) : ''))
 const servings = computed(() => (recipe.value ? servingsLabel(recipe.value.servings) : ''))
 const confirmText = computed(() => (recipe.value ? deleteConfirmText(recipe.value.title) : ''))
@@ -41,6 +43,7 @@ watch(
 )
 
 async function load(id: string) {
+  const sequence = ++loadSequence
   loading.value = true
   loadError.value = ''
   recipe.value = null
@@ -48,15 +51,18 @@ async function load(id: string) {
   deleting.value = false
   deleteError.value = ''
   try {
-    recipe.value = await getRecipe(id)
+    const loaded = await getRecipe(id)
+    if (sequence !== loadSequence) return
+    recipe.value = loaded
   } catch (error) {
+    if (sequence !== loadSequence) return
     if (error instanceof RecipesApiError && error.status === 404) {
       void router.replace('/')
       return
     }
     loadError.value = error instanceof Error ? error.message : 'Не удалось загрузить рецепт'
   } finally {
-    loading.value = false
+    if (sequence === loadSequence) loading.value = false
   }
 }
 
@@ -161,7 +167,6 @@ function dialogLayout(layout: AppLayout): 'Stacked' | 'Inline' {
           <UiButton variant="DangerSoft" :loading="deleting" @click="openConfirm">
             {{ deleteLabel }}
           </UiButton>
-          <p v-if="deleteError" class="recipe-detail__error">{{ deleteError }}</p>
         </div>
       </div>
       <div
@@ -174,6 +179,7 @@ function dialogLayout(layout: AppLayout): 'Stacked' | 'Inline' {
           :body="confirmText"
           :layout="dialogLayout(layout)"
           :loading="deleting"
+          :error="deleteError"
           @cancel="closeConfirm"
           @confirm="confirmDelete"
         />

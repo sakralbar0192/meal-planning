@@ -8,9 +8,11 @@ const props = withDefaults(
     body: string
     layout: 'Stacked' | 'Inline'
     loading?: boolean
+    error?: string
   }>(),
   {
     loading: false,
+    error: '',
   },
 )
 
@@ -35,6 +37,7 @@ const confirmLabel = computed(() => (props.loading ? 'Удаление…' : 'У
   >
     <h2 :id="titleId" class="ui-confirm-dialog__title">{{ title }}</h2>
     <p :id="bodyId" class="ui-confirm-dialog__body">{{ body }}</p>
+    <p v-if="error" class="ui-confirm-dialog__error">{{ error }}</p>
     <div class="ui-confirm-dialog__actions">
       <UiButton
         class="ui-confirm-dialog__cancel"
@@ -68,8 +71,16 @@ const confirmLabel = computed(() => (props.loading ? 'Удаление…' : 'У
 }
 
 .ui-confirm-dialog__title,
-.ui-confirm-dialog__body {
+.ui-confirm-dialog__body,
+.ui-confirm-dialog__error {
   margin: 0;
+}
+
+.ui-confirm-dialog__error {
+  font-size: var(--text-meta-size);
+  font-weight: var(--text-meta-weight);
+  line-height: var(--text-meta-line);
+  color: var(--editor-text-danger);
 }
 
 .ui-confirm-dialog__title {
