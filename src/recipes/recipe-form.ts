@@ -1,4 +1,4 @@
-import type { Ingredient, Recipe, Step } from './recipe.ts'
+import type { Ingredient, Step } from './recipe.ts'
 
 export const DEFAULT_SERVINGS = 4
 
@@ -117,19 +117,6 @@ export function qtySuggestions(query: string): string[] {
   return []
 }
 
-export function uniqueIngredientNames(
-  recipes: readonly Recipe[],
-  draft: readonly Ingredient[] = [],
-): string[] {
-  const remote: string[] = []
-  for (const recipe of recipes) {
-    for (const ingredient of recipe.ingredients) {
-      remote.push(ingredient.name)
-    }
-  }
-  return mergeNameSuggestions(remote, draft)
-}
-
 export function mergeNameSuggestions(
   remote: readonly string[],
   draft: readonly Ingredient[] = [],
@@ -147,21 +134,6 @@ export function mergeNameSuggestions(
   for (const name of remote) add(name)
   for (const ingredient of draft) add(ingredient.name)
   return names
-}
-
-export function uniqueUnits(
-  recipes: readonly Recipe[],
-  seed: readonly string[] = UNIT_CATALOG,
-  draft: readonly Ingredient[] = [],
-): string[] {
-  const remote: string[] = []
-  for (const recipe of recipes) {
-    for (const ingredient of recipe.ingredients) {
-      if (isByTasteAmount(ingredient.amount)) continue
-      remote.push(parseAmount(ingredient.amount).unit)
-    }
-  }
-  return mergeUnitSuggestions(remote, draft, seed)
 }
 
 export function mergeUnitSuggestions(

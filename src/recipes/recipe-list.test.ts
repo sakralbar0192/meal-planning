@@ -1,38 +1,13 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Recipe } from './recipe.ts'
-import { filterByTitle, listStatus, recipeMeta, servingsLabel, timeLabel } from './recipe-list.ts'
+import { listStatus, recipeMeta, servingsLabel, timeLabel } from './recipe-list.ts'
 
 function recipe(
   fields: Pick<Recipe, 'id' | 'title' | 'minutes' | 'servings'> & Partial<Recipe>,
 ): Recipe {
   return { description: '', ingredients: [], steps: [], ...fields }
 }
-
-const recipes: readonly Recipe[] = [
-  recipe({ id: 'pasta', title: 'Паста с томатами и базиликом', minutes: 35, servings: 4 }),
-  recipe({ id: 'soup', title: 'Куриный суп с лапшой', minutes: 50, servings: 6 }),
-]
-
-describe('filterByTitle', () => {
-  it('returns every recipe when the query is empty or blank', () => {
-    assert.deepEqual(
-      filterByTitle(recipes, '  ').map((recipe) => recipe.id),
-      ['pasta', 'soup'],
-    )
-  })
-
-  it('matches a title substring without case', () => {
-    assert.deepEqual(
-      filterByTitle(recipes, '  ПАСТА ').map((recipe) => recipe.id),
-      ['pasta'],
-    )
-  })
-
-  it('returns nothing when the title is absent', () => {
-    assert.deepEqual(filterByTitle(recipes, 'борщ'), [])
-  })
-})
 
 describe('recipeMeta', () => {
   it('inflects servings', () => {

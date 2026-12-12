@@ -14,6 +14,7 @@
     "api:dev": "npm --prefix api run dev",
     "api:build": "npm --prefix api run build",
     "api:start": "npm --prefix api run start",
+    "api:test": "npm --prefix api run test",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down"
   },

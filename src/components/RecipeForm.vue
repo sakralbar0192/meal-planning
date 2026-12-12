@@ -59,6 +59,8 @@ const saveError = ref('')
 const remoteNames = ref<string[]>([])
 const remoteUnits = ref<string[]>([])
 
+let bootstrapSequence = 0
+
 watch(
   () => props.id,
   (id) => {
@@ -68,6 +70,7 @@ watch(
 )
 
 async function bootstrap(id: string | undefined) {
+  const sequence = ++bootstrapSequence
   loading.value = true
   loadError.value = ''
   saveError.value = ''
@@ -86,14 +89,16 @@ async function bootstrap(id: string | undefined) {
     minutes.value = ''
     ingredients.value = []
     steps.value = []
-    loading.value = false
+    if (sequence === bootstrapSequence) loading.value = false
     await suggestPromise
+    if (sequence !== bootstrapSequence) return
     void nextTick(() => ingredientsForm.value?.ensureStartAdd())
     return
   }
 
   try {
     const loaded = await getRecipe(id)
+    if (sequence !== bootstrapSequence) return
     recipe.value = loaded
     title.value = loaded.title
     description.value = loaded.description
@@ -102,6 +107,7 @@ async function bootstrap(id: string | undefined) {
     ingredients.value = cloneIngredients(loaded.ingredients)
     steps.value = cloneSteps(loaded.steps)
   } catch (error) {
+    if (sequence !== bootstrapSequence) return
     if (error instanceof RecipesApiError && error.status === 404) {
       void router.replace('/')
       return
@@ -109,7 +115,7 @@ async function bootstrap(id: string | undefined) {
     loadError.value = error instanceof Error ? error.message : 'Не удалось загрузить рецепт'
     recipe.value = null
   } finally {
-    loading.value = false
+    if (sequence === bootstrapSequence) loading.value = false
     await suggestPromise
   }
 }

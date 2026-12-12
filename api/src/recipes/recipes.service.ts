@@ -1,24 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common'
-import { badRequest, notFound } from '../common/api-error'
+import { notFound } from '../common/api-error'
 import { createRecipe, updateRecipeFromDraft, type Recipe } from './recipe'
+import { parseRecipeListQuery } from './recipe-list-query'
 import { parseRecipeDraft } from './recipe-validation'
-import {
-  RECIPES_STORE,
-  type RecipeListPage,
-  type RecipeListQuery,
-  type RecipesStore,
-} from './recipes-store'
-
-const DEFAULT_PAGE = 1
-const DEFAULT_PAGE_SIZE = 20
-const MAX_PAGE_SIZE = 100
+import { RECIPES_STORE, type RecipeListPage, type RecipesStore } from './recipes-store'
 
 @Injectable()
 export class RecipesService {
   constructor(@Inject(RECIPES_STORE) private readonly store: RecipesStore) {}
 
   list(raw: Record<string, string | undefined>): Promise<RecipeListPage> {
-    return this.store.list(parseListQuery(raw))
+    return this.store.list(parseRecipeListQuery(raw))
   }
 
   async get(id: string): Promise<Recipe> {
@@ -62,26 +54,4 @@ export class RecipesService {
   listUnits(): Promise<string[]> {
     return this.store.listUnits()
   }
-}
-
-function parseListQuery(raw: Record<string, string | undefined>): RecipeListQuery {
-  const q = (raw.q ?? '').trim()
-  const page = parsePositiveInt(raw.page, DEFAULT_PAGE, 'page')
-  const pageSize = parsePositiveInt(raw.pageSize, DEFAULT_PAGE_SIZE, 'pageSize')
-  if (pageSize > MAX_PAGE_SIZE) {
-    throw badRequest(`pageSize не больше ${MAX_PAGE_SIZE}`)
-  }
-  return { q, page, pageSize }
-}
-
-function parsePositiveInt(raw: string | undefined, fallback: number, field: string): number {
-  if (raw === undefined || raw.trim() === '') return fallback
-  if (!/^\d+$/.test(raw.trim())) {
-    throw badRequest(`${field} должно быть целым числом`)
-  }
-  const value = Number(raw)
-  if (value < 1) {
-    throw badRequest(`${field} должно быть не меньше 1`)
-  }
-  return value
 }
