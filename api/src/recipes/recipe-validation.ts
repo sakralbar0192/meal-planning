@@ -74,7 +74,12 @@ function requireIngredients(value: unknown): Ingredient[] {
   if (value.length === 0) {
     throw badRequest('Добавьте ингредиент')
   }
-  return value.map((item, index) => parseIngredient(item, index))
+  const ingredients = value.map((item, index) => parseIngredient(item, index))
+  assertUniqueIds(
+    ingredients.map((ingredient) => ingredient.id),
+    'Идентификаторы ингредиентов должны быть уникальны',
+  )
+  return ingredients
 }
 
 function parseIngredient(value: unknown, index: number): Ingredient {
@@ -94,7 +99,20 @@ function requireSteps(value: unknown): Step[] {
   if (value.length === 0) {
     throw badRequest('Добавьте шаг')
   }
-  return value.map((item, index) => parseStep(item, index))
+  const steps = value.map((item, index) => parseStep(item, index))
+  assertUniqueIds(
+    steps.map((step) => step.id),
+    'Идентификаторы шагов должны быть уникальны',
+  )
+  return steps
+}
+
+function assertUniqueIds(ids: readonly string[], message: string): void {
+  const seen = new Set<string>()
+  for (const id of ids) {
+    if (seen.has(id)) throw badRequest(message)
+    seen.add(id)
+  }
 }
 
 function parseStep(value: unknown, index: number): Step {
