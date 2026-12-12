@@ -46,6 +46,11 @@ const pageCount = computed(() =>
 const canPrev = computed(() => recipeCollection.page > 1)
 const canNext = computed(() => recipeCollection.page < pageCount.value)
 const showPager = computed(() => recipeCollection.total > recipeCollection.pageSize)
+const showInitialLoading = computed(
+  () => recipeCollection.loading && recipeCollection.items.length === 0 && !recipeCollection.error,
+)
+const showRefreshing = computed(() => recipeCollection.loading && recipeCollection.items.length > 0)
+const showContent = computed(() => !showInitialLoading.value && !recipeCollection.error)
 
 function cardLayout(layout: AppLayout): 'Row' | 'Tile' | 'Panel' {
   if (layout === 'desktop') return 'Tile'
@@ -85,11 +90,11 @@ function goNext() {
     <template #default="{ layout }">
       <div class="recipe-list" :class="`recipe-list--${layout}`">
         <p v-if="layout !== 'desktop'" class="recipe-list__status">{{ status.label }}</p>
-        <p v-if="recipeCollection.loading" class="recipe-list__status">Загрузка…</p>
-        <p v-else-if="recipeCollection.error" class="recipe-list__error">
+        <p v-if="showInitialLoading || showRefreshing" class="recipe-list__status">Загрузка…</p>
+        <p v-if="recipeCollection.error" class="recipe-list__error">
           {{ recipeCollection.error }}
         </p>
-        <template v-else>
+        <template v-if="showContent">
           <p v-if="emptyHint" class="recipe-list__status">{{ emptyHint }}</p>
           <div v-if="status.kind === 'filled'" class="recipe-list__grid">
             <UiRecipeCard
