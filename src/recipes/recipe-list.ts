@@ -1,11 +1,5 @@
 import type { Recipe } from './recipe.ts'
 
-export function filterByTitle(recipes: readonly Recipe[], query: string): Recipe[] {
-  const needle = query.trim().toLocaleLowerCase('ru')
-  if (needle === '') return recipes.slice()
-  return recipes.filter((recipe) => recipe.title.toLocaleLowerCase('ru').includes(needle))
-}
-
 export function timeLabel(minutes: number): string {
   return `${minutes} мин`
 }
