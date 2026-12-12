@@ -13,6 +13,9 @@ export class Database implements OnModuleInit, OnModuleDestroy {
       throw new Error('DATABASE_URL не задан')
     }
     this.pool = new Pool({ connectionString: url })
+    this.pool.on('error', (error) => {
+      console.error('Неожиданная ошибка клиента Postgres', error)
+    })
   }
 
   async onModuleInit(): Promise<void> {
