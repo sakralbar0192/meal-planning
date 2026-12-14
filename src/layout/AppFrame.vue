@@ -1,22 +1,25 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import UiSidebar from '../components/ui/UiSidebar.vue'
+import UiTabBar from '../components/ui/UiTabBar.vue'
 
 export type AppLayout = 'phone' | 'tablet' | 'desktop'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     title: string
     subtitle?: string
     appName?: string
     tagline?: string
-    navLabel?: string
+    navActive?: 'recipes' | 'plan'
+    showTabBar?: boolean
   }>(),
   {
     subtitle: '',
     appName: 'Family Meal',
     tagline: 'Семейные рецепты',
-    navLabel: 'Рецепты',
+    navActive: 'recipes',
+    showTabBar: true,
   },
 )
 
@@ -48,15 +51,20 @@ const layout = computed<AppLayout>(() => {
   if (tabletUp.value) return 'tablet'
   return 'phone'
 })
+
+const tabBarVisible = computed(() => layout.value !== 'desktop' && props.showTabBar)
 </script>
 
 <template>
-  <div class="app-frame" :class="`app-frame--${layout}`">
+  <div
+    class="app-frame"
+    :class="[`app-frame--${layout}`, { 'app-frame--with-tab-bar': tabBarVisible }]"
+  >
     <UiSidebar
       v-if="layout === 'desktop'"
       :app-name="appName"
       :tagline="tagline"
-      :nav-label="navLabel"
+      :active="navActive"
     />
     <div class="app-frame__main">
       <header class="app-frame__header">
@@ -79,6 +87,11 @@ const layout = computed<AppLayout>(() => {
       <div class="app-frame__body">
         <slot :layout="layout" />
       </div>
+      <footer v-if="tabBarVisible" class="app-frame__footer">
+        <slot name="footer" :layout="layout">
+          <UiTabBar :active="navActive" />
+        </slot>
+      </footer>
     </div>
   </div>
 </template>
@@ -101,6 +114,8 @@ const layout = computed<AppLayout>(() => {
 .app-frame__main {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .app-frame--phone .app-frame__header,
@@ -180,10 +195,33 @@ const layout = computed<AppLayout>(() => {
 }
 
 .app-frame--phone .app-frame__body {
+  flex: 1;
   padding: var(--space-20);
 }
 
 .app-frame--tablet .app-frame__body {
+  flex: 1;
   padding: var(--space-32);
+}
+
+.app-frame--with-tab-bar.app-frame--phone .app-frame__body {
+  padding-bottom: calc(var(--space-20) + 72px);
+}
+
+.app-frame--with-tab-bar.app-frame--tablet .app-frame__body {
+  padding-bottom: calc(var(--space-32) + 72px);
+}
+
+.app-frame__footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+}
+
+.app-frame--with-tab-bar .app-frame__footer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
 }
 </style>

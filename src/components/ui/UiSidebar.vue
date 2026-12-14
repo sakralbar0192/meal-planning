@@ -3,12 +3,12 @@ withDefaults(
   defineProps<{
     appName?: string
     tagline?: string
-    navLabel?: string
+    active?: 'recipes' | 'plan'
   }>(),
   {
     appName: 'Family Meal',
     tagline: 'Семейные рецепты',
-    navLabel: 'Рецепты',
+    active: 'recipes',
   },
 )
 </script>
@@ -19,9 +19,22 @@ withDefaults(
       <p class="ui-sidebar__app">{{ appName }}</p>
       <p class="ui-sidebar__tagline">{{ tagline }}</p>
     </div>
-    <div class="ui-sidebar__nav">
-      <span class="ui-sidebar__nav-label">{{ navLabel }}</span>
-    </div>
+    <nav class="ui-sidebar__nav" aria-label="Разделы">
+      <router-link
+        class="ui-sidebar__link"
+        :class="{ 'ui-sidebar__link--active': active === 'recipes' }"
+        to="/"
+      >
+        Рецепты
+      </router-link>
+      <router-link
+        class="ui-sidebar__link"
+        :class="{ 'ui-sidebar__link--active': active === 'plan' }"
+        to="/plan"
+      >
+        План
+      </router-link>
+    </nav>
   </aside>
 </template>
 
@@ -66,15 +79,27 @@ withDefaults(
 
 .ui-sidebar__nav {
   display: flex;
-  padding: var(--space-12);
-  border-radius: var(--radius-8);
-  background: var(--editor-bg-accent-soft);
+  flex-direction: column;
+  gap: var(--space-8);
 }
 
-.ui-sidebar__nav-label {
+.ui-sidebar__link {
+  display: flex;
+  padding: var(--space-12);
+  border-radius: var(--radius-8);
   font-size: var(--text-button-size);
   font-weight: var(--text-button-weight);
   line-height: var(--text-button-line);
+  color: var(--editor-text-secondary);
+  text-decoration: none;
+}
+
+.ui-sidebar__link--active {
+  background: var(--editor-bg-accent-soft);
   color: var(--editor-text-accent);
+}
+
+.ui-sidebar__link:hover:not(.ui-sidebar__link--active) {
+  background: var(--editor-bg-surface-hover);
 }
 </style>
