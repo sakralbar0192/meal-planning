@@ -1,11 +1,4 @@
-export const MEAL_SLOTS = [
-  'breakfast',
-  'snack',
-  'lunch',
-  'afternoon',
-  'dinner',
-  'late',
-] as const
+export const MEAL_SLOTS = ['breakfast', 'snack', 'lunch', 'afternoon', 'dinner', 'late'] as const
 
 export type MealSlot = (typeof MEAL_SLOTS)[number]
 

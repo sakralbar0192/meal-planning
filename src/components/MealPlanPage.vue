@@ -56,13 +56,10 @@ const PLAN_RECIPE_PAGE_SIZE = 100
 
 const recipesSynced = computed(
   () =>
-    recipeCollection.q === recipeQuery.value &&
-    recipeCollection.pageSize === PLAN_RECIPE_PAGE_SIZE,
+    recipeCollection.q === recipeQuery.value && recipeCollection.pageSize === PLAN_RECIPE_PAGE_SIZE,
 )
 
-const showRecipeLoading = computed(
-  () => recipeCollection.loading && !recipesSynced.value,
-)
+const showRecipeLoading = computed(() => recipeCollection.loading && !recipesSynced.value)
 
 const showRecipeEmpty = computed(
   () =>
@@ -147,6 +144,10 @@ function isToday(isoDate: string): boolean {
   return isoDate === formatIsoDate(new Date())
 }
 
+function selectDaySlot(isoDate: string, slot: MealSlot): void {
+  selectDay(isoDate)
+  selectedSlot.value = slot
+}
 </script>
 
 <template>
@@ -168,7 +169,10 @@ function isToday(isoDate: string): boolean {
     </template>
     <template #default="{ layout }">
       <div class="meal-plan" :class="`meal-plan--${layout}`">
-        <p v-if="mealPlanState.loading && mealPlanState.entries.length === 0" class="meal-plan__status">
+        <p
+          v-if="mealPlanState.loading && mealPlanState.entries.length === 0"
+          class="meal-plan__status"
+        >
           Загрузка…
         </p>
         <p v-if="mealPlanState.error" class="meal-plan__error">{{ mealPlanState.error }}</p>
@@ -240,10 +244,7 @@ function isToday(isoDate: string): boolean {
                   :key="`${iso}-${slot}`"
                   class="meal-plan__slot"
                   :class="{ 'meal-plan__slot--active': isSelected(iso) && selectedSlot === slot }"
-                  @click="
-                    selectDay(iso);
-                    selectedSlot = slot
-                  "
+                  @click="selectDaySlot(iso, slot)"
                 >
                   <div class="meal-plan__slot-head">
                     <span>{{ MEAL_SLOT_LABELS[slot] }}</span>
@@ -316,10 +317,7 @@ function isToday(isoDate: string): boolean {
                 class="meal-plan__entry"
               >
                 <span class="meal-plan__entry-title">{{ entry.recipe.title }}</span>
-                <UiTextButton
-                  :disabled="mealPlanState.mutating"
-                  @click="removeEntry(entry.id)"
-                >
+                <UiTextButton :disabled="mealPlanState.mutating" @click="removeEntry(entry.id)">
                   Убрать
                 </UiTextButton>
               </div>

@@ -15,8 +15,7 @@ describe('parseRangeQuery', () => {
     assert.throws(
       () => parseRangeQuery({ from: '2026-03-10', to: '2026-03-01' }),
       (error: unknown) =>
-        error instanceof ApiError &&
-        error.message === 'Начало периода не может быть позже конца',
+        error instanceof ApiError && error.message === 'Начало периода не может быть позже конца',
     )
   })
 
@@ -53,8 +52,7 @@ describe('parseMealPlanDraft', () => {
           slot: 'brunch',
           recipeId: 'recipe-1',
         }),
-      (error: unknown) =>
-        error instanceof ApiError && error.message === 'Неизвестный приём пищи',
+      (error: unknown) => error instanceof ApiError && error.message === 'Неизвестный приём пищи',
     )
   })
 

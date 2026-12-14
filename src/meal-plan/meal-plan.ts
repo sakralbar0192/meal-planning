@@ -1,11 +1,4 @@
-export const MEAL_SLOTS = [
-  'breakfast',
-  'snack',
-  'lunch',
-  'afternoon',
-  'dinner',
-  'late',
-] as const
+export const MEAL_SLOTS = ['breakfast', 'snack', 'lunch', 'afternoon', 'dinner', 'late'] as const
 
 export type MealSlot = (typeof MEAL_SLOTS)[number]
 
@@ -55,11 +48,7 @@ export function parseIsoDate(value: string): Date | null {
   const month = Number(monthText)
   const day = Number(dayText)
   const date = new Date(year, month - 1, day)
-  if (
-    date.getFullYear() !== year ||
-    date.getMonth() !== month - 1 ||
-    date.getDate() !== day
-  ) {
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
     return null
   }
   return date

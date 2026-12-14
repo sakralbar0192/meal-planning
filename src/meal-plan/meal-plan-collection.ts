@@ -8,11 +8,7 @@ import {
   shiftWeek,
   weekRange,
 } from './meal-plan.ts'
-import {
-  createMealPlanEntry,
-  deleteMealPlanEntry,
-  listMealPlan,
-} from './meal-plan-api.ts'
+import { createMealPlanEntry, deleteMealPlanEntry, listMealPlan } from './meal-plan-api.ts'
 
 type MealPlanState = {
   view: PlanView
@@ -49,16 +45,14 @@ export function setSelectedDate(isoDate: string): void {
 
 export function goPrevPeriod(): void {
   const anchor = parseIsoDate(mealPlanState.anchorDate) ?? new Date()
-  const next =
-    mealPlanState.view === 'week' ? shiftWeek(anchor, -1) : shiftMonth(anchor, -1)
+  const next = mealPlanState.view === 'week' ? shiftWeek(anchor, -1) : shiftMonth(anchor, -1)
   mealPlanState.anchorDate = formatIsoDate(next)
   mealPlanState.selectedDate = mealPlanState.anchorDate
 }
 
 export function goNextPeriod(): void {
   const anchor = parseIsoDate(mealPlanState.anchorDate) ?? new Date()
-  const next =
-    mealPlanState.view === 'week' ? shiftWeek(anchor, 1) : shiftMonth(anchor, 1)
+  const next = mealPlanState.view === 'week' ? shiftWeek(anchor, 1) : shiftMonth(anchor, 1)
   mealPlanState.anchorDate = formatIsoDate(next)
   mealPlanState.selectedDate = mealPlanState.anchorDate
 }

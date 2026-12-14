@@ -14,10 +14,7 @@ export function parseDateParam(value: unknown, label: string): string {
   return trimmed
 }
 
-export function parseRangeQuery(raw: {
-  from?: string
-  to?: string
-}): { from: string; to: string } {
+export function parseRangeQuery(raw: { from?: string; to?: string }): { from: string; to: string } {
   const from = parseDateParam(raw.from, 'начало периода')
   const to = parseDateParam(raw.to, 'конец периода')
   if (from > to) {
@@ -65,8 +62,6 @@ function isValidCalendarDate(iso: string): boolean {
   }
   const date = new Date(Date.UTC(year, month - 1, day))
   return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
   )
 }

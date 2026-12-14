@@ -36,14 +36,10 @@ const heading = computed(() => `${MEAL_SLOT_LABELS[slot.value]}`)
 const PLAN_RECIPE_PAGE_SIZE = 100
 
 const recipesSynced = computed(
-  () =>
-    recipeCollection.q === query.value &&
-    recipeCollection.pageSize === PLAN_RECIPE_PAGE_SIZE,
+  () => recipeCollection.q === query.value && recipeCollection.pageSize === PLAN_RECIPE_PAGE_SIZE,
 )
 
-const showRecipeLoading = computed(
-  () => recipeCollection.loading && !recipesSynced.value,
-)
+const showRecipeLoading = computed(() => recipeCollection.loading && !recipesSynced.value)
 
 const showRecipeEmpty = computed(
   () =>
@@ -99,11 +95,7 @@ function done() {
         <p v-if="showRecipeLoading" class="meal-plan-add__status">Загрузка…</p>
         <p v-else-if="showRecipeEmpty" class="meal-plan-add__status">Ничего не найдено</p>
         <ul v-else-if="recipesSynced" class="meal-plan-add__list">
-          <li
-            v-for="recipe in recipeCollection.items"
-            :key="recipe.id"
-            class="meal-plan-add__row"
-          >
+          <li v-for="recipe in recipeCollection.items" :key="recipe.id" class="meal-plan-add__row">
             <div>
               <p class="meal-plan-add__name">{{ recipe.title }}</p>
               <p class="meal-plan-add__meta">{{ timeLabel(recipe.minutes) }}</p>

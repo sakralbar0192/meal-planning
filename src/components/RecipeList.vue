@@ -3,11 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AppFrame from '../layout/AppFrame.vue'
 import type { AppLayout } from '../layout/AppFrame.vue'
-import {
-  DEFAULT_PAGE_SIZE,
-  loadRecipes,
-  recipeCollection,
-} from '../recipes/recipe-collection.ts'
+import { DEFAULT_PAGE_SIZE, loadRecipes, recipeCollection } from '../recipes/recipe-collection.ts'
 import { listStatus, recipeMeta } from '../recipes/recipe-list.ts'
 import UiButton from './ui/UiButton.vue'
 import UiRecipeCard from './ui/UiRecipeCard.vue'
