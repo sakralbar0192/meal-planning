@@ -3,17 +3,25 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppFrame from '../layout/AppFrame.vue'
 import {
+  canEditPlanDate,
+  entryForRecipeInSlot,
   isMealSlot,
   MEAL_SLOT_LABELS,
   type MealSlot,
   parseIsoDate,
 } from '../meal-plan/meal-plan.ts'
-import { addMealPlanEntry, mealPlanState } from '../meal-plan/meal-plan-collection.ts'
+import {
+  addMealPlanEntry,
+  loadMealPlan,
+  mealPlanState,
+  removeMealPlanEntry,
+  setSelectedDate,
+} from '../meal-plan/meal-plan-collection.ts'
 import { loadRecipes, recipeCollection } from '../recipes/recipe-collection.ts'
 import { timeLabel } from '../recipes/recipe-list.ts'
 import UiButton from './ui/UiButton.vue'
+import UiPlanPickRow from './ui/UiPlanPickRow.vue'
 import UiSearch from './ui/UiSearch.vue'
-import UiTextButton from './ui/UiTextButton.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -32,6 +40,7 @@ const slot = computed<MealSlot>(() => {
 })
 
 const heading = computed(() => `${MEAL_SLOT_LABELS[slot.value]}`)
+const editable = computed(() => canEditPlanDate(date.value))
 
 const PLAN_RECIPE_PAGE_SIZE = 100
 
@@ -54,6 +63,8 @@ const showRecipeEmpty = computed(
 )
 
 onMounted(() => {
+  setSelectedDate(date.value)
+  void loadMealPlan().catch(() => undefined)
   void loadRecipes({ q: '', page: 1, pageSize: PLAN_RECIPE_PAGE_SIZE }).catch(() => undefined)
 })
 
@@ -61,14 +72,27 @@ watch(query, (value) => {
   void loadRecipes({ q: value, page: 1, pageSize: PLAN_RECIPE_PAGE_SIZE }).catch(() => undefined)
 })
 
-async function addRecipe(recipeId: string) {
-  if (busyId.value) return
+function pickAction(recipeId: string): 'add' | 'remove' {
+  return entryForRecipeInSlot(mealPlanState.entries, date.value, slot.value, recipeId)
+    ? 'remove'
+    : 'add'
+}
+
+async function onPickRow(recipeId: string) {
+  if (busyId.value || !editable.value) return
+  const existing = entryForRecipeInSlot(
+    mealPlanState.entries,
+    date.value,
+    slot.value,
+    recipeId,
+  )
   busyId.value = recipeId
   localError.value = ''
   try {
-    await addMealPlanEntry({ date: date.value, slot: slot.value, recipeId })
+    if (existing) await removeMealPlanEntry(existing.id)
+    else await addMealPlanEntry({ date: date.value, slot: slot.value, recipeId })
   } catch (error) {
-    localError.value = error instanceof Error ? error.message : 'Не удалось добавить'
+    localError.value = error instanceof Error ? error.message : 'Не удалось изменить план'
   } finally {
     busyId.value = ''
   }
@@ -89,6 +113,9 @@ function done() {
     </template>
     <template #default>
       <div class="meal-plan-add">
+        <p v-if="!editable" class="meal-plan-add__status">
+          Прошедший день только для просмотра
+        </p>
         <UiSearch v-model="query" />
         <p
           v-if="localError || mealPlanState.error || recipeCollection.error"
@@ -99,18 +126,14 @@ function done() {
         <p v-if="showRecipeLoading" class="meal-plan-add__status">Загрузка…</p>
         <p v-else-if="showRecipeEmpty" class="meal-plan-add__status">Ничего не найдено</p>
         <ul v-else-if="recipesSynced" class="meal-plan-add__list">
-          <li
-            v-for="recipe in recipeCollection.items"
-            :key="recipe.id"
-            class="meal-plan-add__row"
-          >
-            <div>
-              <p class="meal-plan-add__name">{{ recipe.title }}</p>
-              <p class="meal-plan-add__meta">{{ timeLabel(recipe.minutes) }}</p>
-            </div>
-            <UiTextButton :disabled="busyId === recipe.id" @click="addRecipe(recipe.id)">
-              Добавить
-            </UiTextButton>
+          <li v-for="recipe in recipeCollection.items" :key="recipe.id">
+            <UiPlanPickRow
+              :title="recipe.title"
+              :meta="timeLabel(recipe.minutes)"
+              :action="pickAction(recipe.id)"
+              :disabled="!editable || busyId === recipe.id || mealPlanState.mutating"
+              @action="onPickRow(recipe.id)"
+            />
           </li>
         </ul>
         <UiButton class="meal-plan-add__done" @click="done">Готово</UiButton>
@@ -173,24 +196,6 @@ function done() {
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
-}
-
-.meal-plan-add__row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-12);
-  padding: var(--space-12);
-  border: var(--stroke-1) solid var(--editor-border-subtle);
-  border-radius: var(--radius-12);
-  background: var(--editor-bg-surface);
-}
-
-.meal-plan-add__name {
-  margin: 0;
-  font-size: var(--text-body-size);
-  font-weight: var(--text-title-weight);
-  color: var(--editor-text-primary);
 }
 
 .meal-plan-add__done {
