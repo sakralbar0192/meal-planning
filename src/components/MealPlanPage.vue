@@ -9,6 +9,7 @@ import {
   entriesForSlot,
   entryForRecipeInSlot,
   formatIsoDate,
+  isNoOpMealPlanMove,
   isPastDate,
   isWeekPrevDisabled,
   MEAL_SLOT_LABELS,
@@ -30,6 +31,7 @@ import {
   goPrevPeriod,
   loadMealPlan,
   mealPlanState,
+  moveMealPlanEntry,
   removeMealPlanEntry,
   setPlanView,
   setSelectedDate,
@@ -47,7 +49,9 @@ const router = useRouter()
 const recipeQuery = ref('')
 const selectedSlot = ref<MealSlot>('breakfast')
 const busyRecipeId = ref('')
+const busyEntryId = ref('')
 const dragRecipeId = ref('')
+const dragEntryId = ref('')
 const dragTitle = ref('')
 const dragPos = ref({ x: 0, y: 0 })
 const dropTargetKey = ref('')
@@ -69,6 +73,9 @@ const weekPrevDisabled = computed(
 
 const PLAN_RECIPE_PAGE_SIZE = 100
 const DRAG_MIME = 'application/x-meal-plan-recipe'
+const ENTRY_DRAG_MIME = 'application/x-meal-plan-entry'
+
+const isDragging = computed(() => Boolean(dragRecipeId.value || dragEntryId.value))
 
 const recipesSynced = computed(
   () =>
@@ -195,22 +202,12 @@ function slotKey(date: string, slot: MealSlot): string {
 }
 
 function onWindowDragOver(event: DragEvent) {
-  if (!dragRecipeId.value) return
+  if (!isDragging.value) return
   if (event.clientX === 0 && event.clientY === 0) return
   dragPos.value = { x: event.clientX, y: event.clientY }
 }
 
-function onRecipeDragStart(event: DragEvent, recipeId: string, title: string) {
-  if (pickAction(recipeId) !== 'add') {
-    event.preventDefault()
-    return
-  }
-  dragRecipeId.value = recipeId
-  dragTitle.value = title
-  dropTargetKey.value = ''
-  event.dataTransfer?.setData(DRAG_MIME, recipeId)
-  event.dataTransfer?.setData('text/plain', recipeId)
-  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy'
+function setBlankDragImage(event: DragEvent): void {
   const blank = document.createElement('div')
   blank.style.width = '1px'
   blank.style.height = '1px'
@@ -218,20 +215,66 @@ function onRecipeDragStart(event: DragEvent, recipeId: string, title: string) {
   document.body.appendChild(blank)
   event.dataTransfer?.setDragImage(blank, 0, 0)
   requestAnimationFrame(() => blank.remove())
+}
+
+function onRecipeDragStart(event: DragEvent, recipeId: string, title: string) {
+  if (pickAction(recipeId) !== 'add') {
+    event.preventDefault()
+    return
+  }
+  dragEntryId.value = ''
+  dragRecipeId.value = recipeId
+  dragTitle.value = title
+  dropTargetKey.value = ''
+  event.dataTransfer?.setData(DRAG_MIME, recipeId)
+  event.dataTransfer?.setData('text/plain', recipeId)
+  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy'
+  setBlankDragImage(event)
   window.addEventListener('dragover', onWindowDragOver)
 }
 
-function onRecipeDragEnd() {
+function onEntryDragStart(event: DragEvent, entryId: string, title: string, date: string): void {
+  if (!canEditPlanDate(date) || mealPlanState.mutating) {
+    event.preventDefault()
+    return
+  }
+  dragRecipeId.value = ''
+  dragEntryId.value = entryId
+  dragTitle.value = title
+  dropTargetKey.value = ''
+  event.dataTransfer?.setData(ENTRY_DRAG_MIME, entryId)
+  event.dataTransfer?.setData('text/plain', entryId)
+  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move'
+  setBlankDragImage(event)
+  window.addEventListener('dragover', onWindowDragOver)
+}
+
+function clearDragState(): void {
   window.removeEventListener('dragover', onWindowDragOver)
   dragRecipeId.value = ''
+  dragEntryId.value = ''
   dragTitle.value = ''
   dropTargetKey.value = ''
 }
 
+function onRecipeDragEnd() {
+  clearDragState()
+}
+
+function onEntryDragEnd() {
+  clearDragState()
+}
+
+function isDragActive(): boolean {
+  return Boolean(dragRecipeId.value || dragEntryId.value)
+}
+
 function onSlotDragOver(event: DragEvent, date: string, slot: MealSlot) {
-  if (!dragRecipeId.value || !canEditPlanDate(date)) return
+  if (!isDragActive() || !canEditPlanDate(date)) return
   event.preventDefault()
-  if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
+  if (event.dataTransfer) {
+    event.dataTransfer.dropEffect = dragEntryId.value ? 'move' : 'copy'
+  }
   dropTargetKey.value = slotKey(date, slot)
   selectDaySlot(date, slot)
 }
@@ -248,14 +291,58 @@ function onSlotDragLeave(event: DragEvent, date: string, slot: MealSlot) {
   if (dropTargetKey.value === slotKey(date, slot)) dropTargetKey.value = ''
 }
 
+function insertPositionBefore(
+  date: string,
+  slot: MealSlot,
+  beforeEntryId: string,
+  movingId: string,
+): number {
+  const siblings = entriesForSlot(mealPlanState.entries, date, slot).filter(
+    (entry) => entry.id !== movingId,
+  )
+  const index = siblings.findIndex((entry) => entry.id === beforeEntryId)
+  return index === -1 ? siblings.length : index
+}
+
+async function moveDraggedEntry(
+  entryId: string,
+  date: string,
+  slot: MealSlot,
+  position?: number,
+): Promise<void> {
+  const current = mealPlanState.entries.find((entry) => entry.id === entryId)
+  if (!current || !canEditPlanDate(date)) return
+  const duplicate = entryForRecipeInSlot(mealPlanState.entries, date, slot, current.recipe.id)
+  if (duplicate && duplicate.id !== entryId) return
+  if (isNoOpMealPlanMove(mealPlanState.entries, entryId, date, slot, position)) return
+  selectDaySlot(date, slot)
+  busyEntryId.value = entryId
+  try {
+    await moveMealPlanEntry(
+      entryId,
+      position === undefined ? { date, slot } : { date, slot, position },
+    )
+  } catch {
+    /* error in state */
+  } finally {
+    busyEntryId.value = ''
+  }
+}
+
 async function onSlotDrop(event: DragEvent, date: string, slot: MealSlot) {
   event.preventDefault()
+  const entryId =
+    event.dataTransfer?.getData(ENTRY_DRAG_MIME) || (dragEntryId.value ? dragEntryId.value : '')
   const recipeId =
     event.dataTransfer?.getData(DRAG_MIME) ||
-    event.dataTransfer?.getData('text/plain') ||
-    dragRecipeId.value
-  onRecipeDragEnd()
-  if (!recipeId || !canEditPlanDate(date)) return
+    (!entryId ? event.dataTransfer?.getData('text/plain') || dragRecipeId.value : '')
+  clearDragState()
+  if (!canEditPlanDate(date)) return
+  if (entryId) {
+    await moveDraggedEntry(entryId, date, slot)
+    return
+  }
+  if (!recipeId) return
   if (entryForRecipeInSlot(mealPlanState.entries, date, slot, recipeId)) return
   selectDaySlot(date, slot)
   busyRecipeId.value = recipeId
@@ -266,6 +353,30 @@ async function onSlotDrop(event: DragEvent, date: string, slot: MealSlot) {
   } finally {
     busyRecipeId.value = ''
   }
+}
+
+async function onEntryDrop(
+  event: DragEvent,
+  date: string,
+  slot: MealSlot,
+  beforeEntryId: string,
+): Promise<void> {
+  const entryId =
+    event.dataTransfer?.getData(ENTRY_DRAG_MIME) || (dragEntryId.value ? dragEntryId.value : '')
+  if (!entryId) return
+  event.preventDefault()
+  event.stopPropagation()
+  clearDragState()
+  if (!canEditPlanDate(date) || entryId === beforeEntryId) return
+  const position = insertPositionBefore(date, slot, beforeEntryId, entryId)
+  await moveDraggedEntry(entryId, date, slot, position)
+}
+
+function onEntryDragOver(event: DragEvent, date: string): void {
+  if (!dragEntryId.value || !canEditPlanDate(date)) return
+  event.preventDefault()
+  event.stopPropagation()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
 }
 </script>
 
@@ -385,6 +496,12 @@ async function onSlotDrop(event: DragEvent, date: string, slot: MealSlot) {
                     v-for="entry in entriesForSlot(mealPlanState.entries, iso, slot)"
                     :key="entry.id"
                     class="meal-plan__entry"
+                    :class="{ 'meal-plan__entry--dragging': dragEntryId === entry.id }"
+                    :draggable="canEditPlanDate(iso) && !mealPlanState.mutating"
+                    @dragstart="onEntryDragStart($event, entry.id, entry.recipe.title, iso)"
+                    @dragend="onEntryDragEnd"
+                    @dragover="onEntryDragOver($event, iso)"
+                    @drop="onEntryDrop($event, iso, slot, entry.id)"
                   >
                     <span class="meal-plan__entry-title" :title="entry.recipe.title">{{
                       entry.recipe.title
@@ -394,7 +511,7 @@ async function onSlotDrop(event: DragEvent, date: string, slot: MealSlot) {
                       class="meal-plan__entry-remove"
                       type="button"
                       aria-label="Убрать"
-                      :disabled="mealPlanState.mutating"
+                      :disabled="mealPlanState.mutating || busyEntryId === entry.id"
                       @click.stop="removeEntry(entry.id, iso)"
                     >
                       ×
@@ -444,7 +561,14 @@ async function onSlotDrop(event: DragEvent, date: string, slot: MealSlot) {
               v-for="slot in MEAL_SLOTS"
               :key="slot"
               class="meal-plan__slot-card"
-              :class="{ 'meal-plan__slot-card--past': !selectedEditable }"
+              :class="{
+                'meal-plan__slot-card--past': !selectedEditable,
+                'meal-plan__slot-card--drop':
+                  dropTargetKey === slotKey(mealPlanState.selectedDate, slot),
+              }"
+              @dragover="onSlotDragOver($event, mealPlanState.selectedDate, slot)"
+              @dragleave="onSlotDragLeave($event, mealPlanState.selectedDate, slot)"
+              @drop="onSlotDrop($event, mealPlanState.selectedDate, slot)"
             >
               <div class="meal-plan__slot-head">
                 <h2 class="meal-plan__slot-title">{{ MEAL_SLOT_LABELS[slot] }}</h2>
@@ -462,6 +586,14 @@ async function onSlotDrop(event: DragEvent, date: string, slot: MealSlot) {
                 v-for="entry in entriesForSlot(dayEntries, mealPlanState.selectedDate, slot)"
                 :key="entry.id"
                 class="meal-plan__entry"
+                :class="{ 'meal-plan__entry--dragging': dragEntryId === entry.id }"
+                :draggable="selectedEditable && !mealPlanState.mutating"
+                @dragstart="
+                  onEntryDragStart($event, entry.id, entry.recipe.title, mealPlanState.selectedDate)
+                "
+                @dragend="onEntryDragEnd"
+                @dragover="onEntryDragOver($event, mealPlanState.selectedDate)"
+                @drop="onEntryDrop($event, mealPlanState.selectedDate, slot, entry.id)"
               >
                 <span class="meal-plan__entry-title" :title="entry.recipe.title">{{
                   entry.recipe.title
@@ -471,7 +603,7 @@ async function onSlotDrop(event: DragEvent, date: string, slot: MealSlot) {
                   class="meal-plan__entry-remove"
                   type="button"
                   aria-label="Убрать"
-                  :disabled="mealPlanState.mutating"
+                  :disabled="mealPlanState.mutating || busyEntryId === entry.id"
                   @click="removeEntry(entry.id, mealPlanState.selectedDate)"
                 >
                   ×
@@ -484,7 +616,7 @@ async function onSlotDrop(event: DragEvent, date: string, slot: MealSlot) {
 
       <Teleport to="body">
         <div
-          v-if="dragRecipeId"
+          v-if="isDragging"
           class="meal-plan__ghost"
           :style="{
             transform: `translate(${dragPos.x + 12}px, ${dragPos.y + 12}px)`,
@@ -615,9 +747,10 @@ async function onSlotDrop(event: DragEvent, date: string, slot: MealSlot) {
 .meal-plan__entry-title {
   flex: 1;
   min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .meal-plan__entry {
@@ -626,6 +759,14 @@ async function onSlotDrop(event: DragEvent, date: string, slot: MealSlot) {
   gap: var(--space-4);
   min-width: 0;
   padding: var(--space-4) 0;
+}
+
+.meal-plan__entry[draggable='true'] {
+  cursor: grab;
+}
+
+.meal-plan__entry--dragging {
+  opacity: 0.45;
 }
 
 .meal-plan__slot-card .meal-plan__entry {
@@ -706,7 +847,8 @@ async function onSlotDrop(event: DragEvent, date: string, slot: MealSlot) {
   border-color: var(--editor-border-strong);
 }
 
-.meal-plan__slot--drop {
+.meal-plan__slot--drop,
+.meal-plan__slot-card--drop {
   border-color: var(--editor-border-strong);
   background: var(--editor-bg-accent-soft);
 }
