@@ -50,11 +50,29 @@ export class PgMealPlanStore implements MealPlanStore {
     return result.rows.map((row) => this.toEntry(row))
   }
 
+  async findById(id: string): Promise<MealPlanEntry | null> {
+    const result = await this.database.pool.query<EntryRow>(
+      `SELECT e.id,
+              to_char(e.date, 'YYYY-MM-DD') AS date,
+              e.slot,
+              e.position,
+              e.recipe_id,
+              r.title,
+              r.minutes
+       FROM meal_plan_entries e
+       JOIN recipes r ON r.id = e.recipe_id
+       WHERE e.id = $1`,
+      [id],
+    )
+    const row = result.rows[0]
+    return row ? this.toEntry(row) : null
+  }
+
   async insert(draft: MealPlanEntryDraft, id: string): Promise<MealPlanEntry> {
     const client = await this.database.pool.connect()
     try {
       await client.query('BEGIN')
-      await client.query(`SELECT pg_advisory_xact_lock(hashtext($1 || E'\\0' || $2))`, [
+      await client.query(`SELECT pg_advisory_xact_lock(hashtext($1 || '|' || $2))`, [
         draft.date,
         draft.slot,
       ])

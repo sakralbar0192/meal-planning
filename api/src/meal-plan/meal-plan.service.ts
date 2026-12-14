@@ -2,7 +2,11 @@ import { Inject, Injectable } from '@nestjs/common'
 import { badRequest, notFound } from '../common/api-error'
 import type { MealPlanEntry } from './meal-plan'
 import { MEAL_PLAN_STORE, type MealPlanStore } from './meal-plan-store'
-import { parseMealPlanDraft, parseRangeQuery } from './meal-plan-validation'
+import {
+  isPastCalendarDate,
+  parseMealPlanDraft,
+  parseRangeQuery,
+} from './meal-plan-validation'
 
 @Injectable()
 export class MealPlanService {
@@ -22,6 +26,13 @@ export class MealPlanService {
   }
 
   async remove(id: string): Promise<void> {
+    const entry = await this.store.findById(id)
+    if (!entry) {
+      throw notFound('Запись плана не найдена')
+    }
+    if (isPastCalendarDate(entry.date)) {
+      throw badRequest('Нельзя изменить прошедший день')
+    }
     if (!(await this.store.remove(id))) {
       throw notFound('Запись плана не найдена')
     }
