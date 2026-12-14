@@ -108,6 +108,11 @@ function goEdit() {
   void router.push(`/recipes/${props.id}/edit`)
 }
 
+function goPlan() {
+  if (deleting.value || !recipe.value) return
+  void router.push(`/recipes/${props.id}/plan`)
+}
+
 function columns(layout: AppLayout): boolean {
   return layout !== 'phone'
 }
@@ -118,7 +123,7 @@ function dialogLayout(layout: AppLayout): 'Stacked' | 'Inline' {
 </script>
 
 <template>
-  <AppFrame title="">
+  <AppFrame title="" nav-active="recipes" :show-tab-bar="false">
     <template #header="{ layout }">
       <div class="recipe-detail__bar" :class="`recipe-detail__bar--${layout}`">
         <router-link class="recipe-detail__back" to="/">‹ Рецепты</router-link>
@@ -161,9 +166,10 @@ function dialogLayout(layout: AppLayout): 'Stacked' | 'Inline' {
           </section>
         </div>
         <div
-          class="recipe-detail__delete"
-          :class="{ 'recipe-detail__delete--hug': layout === 'desktop' }"
+          class="recipe-detail__actions"
+          :class="{ 'recipe-detail__actions--hug': layout === 'desktop' }"
         >
+          <UiButton :disabled="deleting" @click="goPlan">В план</UiButton>
           <UiButton variant="DangerSoft" :loading="deleting" @click="openConfirm">
             {{ deleteLabel }}
           </UiButton>
@@ -322,18 +328,20 @@ function dialogLayout(layout: AppLayout): 'Stacked' | 'Inline' {
   flex: 1;
   min-width: 0;
 }
-.recipe-detail__delete {
+.recipe-detail__actions {
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
 }
-.recipe-detail__delete :deep(.ui-button) {
+.recipe-detail__actions :deep(.ui-button) {
   width: 100%;
 }
-.recipe-detail__delete--hug {
+.recipe-detail__actions--hug {
+  flex-direction: row;
   justify-content: flex-start;
+  flex-wrap: wrap;
 }
-.recipe-detail__delete--hug :deep(.ui-button) {
+.recipe-detail__actions--hug :deep(.ui-button) {
   width: auto;
 }
 

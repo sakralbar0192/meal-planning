@@ -188,7 +188,7 @@ async function submit() {
 </script>
 
 <template>
-  <AppFrame title="">
+  <AppFrame title="" nav-active="recipes" :show-tab-bar="false">
     <template #header="{ layout }">
       <div class="recipe-form__bar" :class="`recipe-form__bar--${layout}`">
         <button class="recipe-form__close" type="button" @click="close">Закрыть</button>

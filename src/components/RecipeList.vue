@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AppFrame from '../layout/AppFrame.vue'
 import type { AppLayout } from '../layout/AppFrame.vue'
-import { loadRecipes, recipeCollection } from '../recipes/recipe-collection.ts'
+import { DEFAULT_PAGE_SIZE, loadRecipes, recipeCollection } from '../recipes/recipe-collection.ts'
 import { listStatus, recipeMeta } from '../recipes/recipe-list.ts'
 import UiButton from './ui/UiButton.vue'
 import UiRecipeCard from './ui/UiRecipeCard.vue'
@@ -17,13 +17,13 @@ const query = ref(recipeCollection.q)
 let debounceTimer: number | undefined
 
 onMounted(() => {
-  void loadRecipes().catch(() => undefined)
+  void loadRecipes({ pageSize: DEFAULT_PAGE_SIZE }).catch(() => undefined)
 })
 
 watch(query, (value) => {
   if (debounceTimer !== undefined) window.clearTimeout(debounceTimer)
   debounceTimer = window.setTimeout(() => {
-    void loadRecipes({ q: value, page: 1 }).catch(() => undefined)
+    void loadRecipes({ q: value, page: 1, pageSize: DEFAULT_PAGE_SIZE }).catch(() => undefined)
   }, SEARCH_DEBOUNCE_MS)
 })
 
@@ -68,17 +68,23 @@ function openCreate() {
 
 function goPrev() {
   if (!canPrev.value || recipeCollection.loading) return
-  void loadRecipes({ page: recipeCollection.page - 1 }).catch(() => undefined)
+  void loadRecipes({
+    page: recipeCollection.page - 1,
+    pageSize: DEFAULT_PAGE_SIZE,
+  }).catch(() => undefined)
 }
 
 function goNext() {
   if (!canNext.value || recipeCollection.loading) return
-  void loadRecipes({ page: recipeCollection.page + 1 }).catch(() => undefined)
+  void loadRecipes({
+    page: recipeCollection.page + 1,
+    pageSize: DEFAULT_PAGE_SIZE,
+  }).catch(() => undefined)
 }
 </script>
 
 <template>
-  <AppFrame title="Рецепты" :subtitle="desktopLabel">
+  <AppFrame title="Рецепты" :subtitle="desktopLabel" nav-active="recipes">
     <template #action="{ layout }">
       <UiButton @click="openCreate">{{
         layout === 'phone' ? '+ Новый' : '+ Новый рецепт'
