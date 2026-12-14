@@ -24,3 +24,14 @@ CREATE TABLE IF NOT EXISTS recipe_steps (
   PRIMARY KEY (recipe_id, id),
   UNIQUE (recipe_id, position)
 );
+
+CREATE TABLE IF NOT EXISTS meal_plan_entries (
+  id TEXT PRIMARY KEY,
+  date DATE NOT NULL,
+  slot TEXT NOT NULL,
+  recipe_id TEXT NOT NULL REFERENCES recipes (id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  UNIQUE (date, slot, position)
+);
+
+CREATE INDEX IF NOT EXISTS meal_plan_entries_date_idx ON meal_plan_entries (date);
