@@ -3,7 +3,9 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AppFrame from '../layout/AppFrame.vue'
 import {
+  canEditPlanDate,
   formatIsoDate,
+  isPastDate,
   MEAL_SLOT_LABELS,
   MEAL_SLOTS,
   monthGrid,
@@ -38,7 +40,11 @@ const confirmed = ref(false)
 const anchorDate = computed(() => parseIsoDate(monthAnchor.value) ?? new Date())
 const cells = computed(() => monthGrid(anchorDate.value))
 const title = computed(() => monthTitle(anchorDate.value))
-const canSubmit = computed(() => Boolean(selectedDate.value && selectedSlot.value && recipe.value))
+const canSubmit = computed(
+  () =>
+    Boolean(selectedDate.value && selectedSlot.value && recipe.value) &&
+    canEditPlanDate(selectedDate.value),
+)
 
 let loadSequence = 0
 
@@ -51,7 +57,8 @@ watch(
 )
 
 onMounted(() => {
-  selectedDate.value = mealPlanState.selectedDate || formatIsoDate(new Date())
+  const preferred = mealPlanState.selectedDate || formatIsoDate(new Date())
+  selectedDate.value = canEditPlanDate(preferred) ? preferred : formatIsoDate(new Date())
   monthAnchor.value = selectedDate.value
 })
 
@@ -90,7 +97,7 @@ function nextMonth() {
 }
 
 function pickDay(isoDate: string, inMonth: boolean) {
-  if (!inMonth) return
+  if (!inMonth || !canEditPlanDate(isoDate)) return
   selectedDate.value = isoDate
   confirmed.value = false
 }
@@ -154,9 +161,10 @@ async function submit() {
                 'recipe-plan__day--outside': !cell.inMonth,
                 'recipe-plan__day--selected': cell.date === selectedDate,
                 'recipe-plan__day--today': cell.isToday,
+                'recipe-plan__day--past': cell.inMonth && isPastDate(cell.date),
               }"
               type="button"
-              :disabled="!cell.inMonth"
+              :disabled="!cell.inMonth || isPastDate(cell.date)"
               @click="pickDay(cell.date, cell.inMonth)"
             >
               {{ cell.day }}
@@ -287,7 +295,8 @@ async function submit() {
   cursor: pointer;
 }
 
-.recipe-plan__day--outside {
+.recipe-plan__day--outside,
+.recipe-plan__day--past {
   opacity: 0.3;
   cursor: default;
 }

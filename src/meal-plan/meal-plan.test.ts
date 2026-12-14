@@ -1,12 +1,18 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
+  canEditPlanDate,
+  entryForRecipeInSlot,
+  isNoOpMealPlanMove,
+  isPastDate,
+  isWeekPrevDisabled,
   monthGrid,
   monthRange,
   parseIsoDate,
   startOfWeek,
   weekDates,
   weekRange,
+  type MealPlanEntry,
 } from './meal-plan.ts'
 
 describe('parseIsoDate', () => {
@@ -75,5 +81,77 @@ describe('monthGrid', () => {
     assert.ok(todayCell)
     assert.equal(todayCell.isToday, true)
     assert.equal(todayCell.inMonth, true)
+  })
+})
+
+describe('past date helpers', () => {
+  const today = new Date(2026, 2, 11)
+
+  it('marks dates before today as past and not editable', () => {
+    assert.equal(isPastDate('2026-03-10', today), true)
+    assert.equal(isPastDate('2026-03-11', today), false)
+    assert.equal(canEditPlanDate('2026-03-10', today), false)
+    assert.equal(canEditPlanDate('2026-03-11', today), true)
+  })
+
+  it('disables week prev on the current week and keeps it for future weeks', () => {
+    assert.equal(isWeekPrevDisabled(new Date(2026, 2, 11), today), true)
+    assert.equal(isWeekPrevDisabled(new Date(2026, 2, 16), today), false)
+  })
+
+  it('finds an entry for a recipe in a slot', () => {
+    const entries: MealPlanEntry[] = [
+      {
+        id: 'e1',
+        date: '2026-03-11',
+        slot: 'lunch',
+        position: 0,
+        recipe: { id: 'r1', title: 'Суп', minutes: 30 },
+      },
+    ]
+    assert.equal(entryForRecipeInSlot(entries, '2026-03-11', 'lunch', 'r1')?.id, 'e1')
+    assert.equal(entryForRecipeInSlot(entries, '2026-03-11', 'lunch', 'r2'), undefined)
+  })
+})
+
+describe('isNoOpMealPlanMove', () => {
+  const date = '2026-03-11'
+  const slot = 'lunch' as const
+
+  function entry(id: string, position: number, recipeId = id): MealPlanEntry {
+    return {
+      id,
+      date,
+      slot,
+      position,
+      recipe: { id: recipeId, title: id, minutes: 10 },
+    }
+  }
+
+  it('treats append as a move when sparse position matches length - 1 but entry is not last', () => {
+    const entries = [entry('a', 0), entry('b', 1), entry('c', 2)]
+    // After deleting a middle sibling elsewhere, leftover can look like [b:1, c:2]
+    const sparse = [entry('b', 1), entry('c', 2)]
+    assert.equal(isNoOpMealPlanMove(sparse, 'b', date, slot), false)
+    assert.equal(isNoOpMealPlanMove(entries, 'c', date, slot), true)
+  })
+
+  it('treats append as no-op only when the entry is already last by order', () => {
+    const entries = [entry('a', 0), entry('b', 5)]
+    assert.equal(isNoOpMealPlanMove(entries, 'b', date, slot), true)
+    assert.equal(isNoOpMealPlanMove(entries, 'a', date, slot), false)
+  })
+
+  it('detects reorder no-op and real reorder by target index', () => {
+    const entries = [entry('a', 0), entry('b', 2), entry('c', 5)]
+    assert.equal(isNoOpMealPlanMove(entries, 'b', date, slot, 1), true)
+    assert.equal(isNoOpMealPlanMove(entries, 'b', date, slot, 0), false)
+    assert.equal(isNoOpMealPlanMove(entries, 'c', date, slot, 0), false)
+  })
+
+  it('is not a no-op when date or slot changes', () => {
+    const entries = [entry('a', 0)]
+    assert.equal(isNoOpMealPlanMove(entries, 'a', date, 'dinner'), false)
+    assert.equal(isNoOpMealPlanMove(entries, 'a', '2026-03-12', slot), false)
   })
 })

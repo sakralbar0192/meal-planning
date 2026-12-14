@@ -2,11 +2,13 @@
 withDefaults(
   defineProps<{
     label?: string
-    disabled?: boolean
+    prevDisabled?: boolean
+    nextDisabled?: boolean
   }>(),
   {
     label: '',
-    disabled: false,
+    prevDisabled: false,
+    nextDisabled: false,
   },
 )
 
@@ -22,7 +24,7 @@ const emit = defineEmits<{
       class="ui-week-nav__btn"
       type="button"
       aria-label="Предыдущий период"
-      :disabled="disabled"
+      :disabled="prevDisabled"
       @click="emit('prev')"
     >
       ‹
@@ -32,7 +34,7 @@ const emit = defineEmits<{
       class="ui-week-nav__btn"
       type="button"
       aria-label="Следующий период"
-      :disabled="disabled"
+      :disabled="nextDisabled"
       @click="emit('next')"
     >
       ›

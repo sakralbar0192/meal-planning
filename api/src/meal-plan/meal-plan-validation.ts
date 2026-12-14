@@ -1,5 +1,10 @@
 import { badRequest } from '../common/api-error'
-import { isMealSlot, type MealPlanEntryDraft, type MealSlot } from './meal-plan'
+import {
+  isMealSlot,
+  type MealPlanEntryDraft,
+  type MealPlanMoveDraft,
+  type MealSlot,
+} from './meal-plan'
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -23,15 +28,50 @@ export function parseRangeQuery(raw: { from?: string; to?: string }): { from: st
   return { from, to }
 }
 
-export function parseMealPlanDraft(body: unknown): MealPlanEntryDraft {
+export function parseMealPlanDraft(body: unknown, today = new Date()): MealPlanEntryDraft {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) {
     throw badRequest('Тело запроса должно быть объектом')
   }
   const record = body as Record<string, unknown>
   const date = parseDateParam(record.date, 'дату')
+  if (isPastCalendarDate(date, today)) {
+    throw badRequest('Нельзя добавить блюдо на прошедшую дату')
+  }
   const slot = parseSlot(record.slot)
   const recipeId = parseRecipeId(record.recipeId)
   return { date, slot, recipeId }
+}
+
+export function parseMealPlanMove(body: unknown, today = new Date()): MealPlanMoveDraft {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+    throw badRequest('Тело запроса должно быть объектом')
+  }
+  const record = body as Record<string, unknown>
+  const date = parseDateParam(record.date, 'дату')
+  if (isPastCalendarDate(date, today)) {
+    throw badRequest('Нельзя перенести блюдо на прошедшую дату')
+  }
+  const slot = parseSlot(record.slot)
+  if (!Object.prototype.hasOwnProperty.call(record, 'position')) {
+    return { date, slot }
+  }
+  if (
+    typeof record.position !== 'number' ||
+    !Number.isInteger(record.position) ||
+    record.position < 0
+  ) {
+    throw badRequest('Укажите позицию целым числом от 0')
+  }
+  return { date, slot, position: record.position }
+}
+
+export function isPastCalendarDate(iso: string, today = new Date()): boolean {
+  const todayIso = [
+    today.getFullYear(),
+    String(today.getMonth() + 1).padStart(2, '0'),
+    String(today.getDate()).padStart(2, '0'),
+  ].join('-')
+  return iso < todayIso
 }
 
 function parseSlot(value: unknown): MealSlot {
