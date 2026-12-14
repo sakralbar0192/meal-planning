@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { ApiError } from '../common/api-error'
-import {
-  isPastCalendarDate,
-  parseMealPlanDraft,
-  parseRangeQuery,
-} from './meal-plan-validation'
+import { isPastCalendarDate, parseMealPlanDraft, parseRangeQuery } from './meal-plan-validation'
 
 describe('parseRangeQuery', () => {
   it('accepts an inclusive range', () => {
@@ -19,8 +15,7 @@ describe('parseRangeQuery', () => {
     assert.throws(
       () => parseRangeQuery({ from: '2026-03-10', to: '2026-03-01' }),
       (error: unknown) =>
-        error instanceof ApiError &&
-        error.message === 'Начало периода не может быть позже конца',
+        error instanceof ApiError && error.message === 'Начало периода не может быть позже конца',
     )
   })
 
@@ -65,8 +60,7 @@ describe('parseMealPlanDraft', () => {
           },
           today,
         ),
-      (error: unknown) =>
-        error instanceof ApiError && error.message === 'Неизвестный приём пищи',
+      (error: unknown) => error instanceof ApiError && error.message === 'Неизвестный приём пищи',
     )
   })
 
@@ -97,8 +91,7 @@ describe('parseMealPlanDraft', () => {
           today,
         ),
       (error: unknown) =>
-        error instanceof ApiError &&
-        error.message === 'Нельзя добавить блюдо на прошедшую дату',
+        error instanceof ApiError && error.message === 'Нельзя добавить блюдо на прошедшую дату',
     )
   })
 })

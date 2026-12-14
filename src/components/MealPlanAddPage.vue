@@ -45,14 +45,10 @@ const editable = computed(() => canEditPlanDate(date.value))
 const PLAN_RECIPE_PAGE_SIZE = 100
 
 const recipesSynced = computed(
-  () =>
-    recipeCollection.q === query.value &&
-    recipeCollection.pageSize === PLAN_RECIPE_PAGE_SIZE,
+  () => recipeCollection.q === query.value && recipeCollection.pageSize === PLAN_RECIPE_PAGE_SIZE,
 )
 
-const showRecipeLoading = computed(
-  () => recipeCollection.loading && !recipesSynced.value,
-)
+const showRecipeLoading = computed(() => recipeCollection.loading && !recipesSynced.value)
 
 const showRecipeEmpty = computed(
   () =>
@@ -80,12 +76,7 @@ function pickAction(recipeId: string): 'add' | 'remove' {
 
 async function onPickRow(recipeId: string) {
   if (busyId.value || !editable.value) return
-  const existing = entryForRecipeInSlot(
-    mealPlanState.entries,
-    date.value,
-    slot.value,
-    recipeId,
-  )
+  const existing = entryForRecipeInSlot(mealPlanState.entries, date.value, slot.value, recipeId)
   busyId.value = recipeId
   localError.value = ''
   try {
@@ -113,9 +104,7 @@ function done() {
     </template>
     <template #default>
       <div class="meal-plan-add">
-        <p v-if="!editable" class="meal-plan-add__status">
-          Прошедший день только для просмотра
-        </p>
+        <p v-if="!editable" class="meal-plan-add__status">Прошедший день только для просмотра</p>
         <UiSearch v-model="query" />
         <p
           v-if="localError || mealPlanState.error || recipeCollection.error"

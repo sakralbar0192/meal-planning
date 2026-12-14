@@ -2,11 +2,7 @@ import { Inject, Injectable } from '@nestjs/common'
 import { badRequest, notFound } from '../common/api-error'
 import type { MealPlanEntry } from './meal-plan'
 import { MEAL_PLAN_STORE, type MealPlanStore } from './meal-plan-store'
-import {
-  isPastCalendarDate,
-  parseMealPlanDraft,
-  parseRangeQuery,
-} from './meal-plan-validation'
+import { isPastCalendarDate, parseMealPlanDraft, parseRangeQuery } from './meal-plan-validation'
 
 @Injectable()
 export class MealPlanService {

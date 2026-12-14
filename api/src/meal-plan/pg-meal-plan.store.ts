@@ -1,11 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { Database } from '../db/database'
-import {
-  isMealSlot,
-  type MealPlanEntry,
-  type MealPlanEntryDraft,
-  type MealSlot,
-} from './meal-plan'
+import { isMealSlot, type MealPlanEntry, type MealPlanEntryDraft, type MealSlot } from './meal-plan'
 import type { MealPlanStore } from './meal-plan-store'
 
 type EntryRow = {

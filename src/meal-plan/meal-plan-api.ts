@@ -57,6 +57,10 @@ async function errorFromResponse(response: Response): Promise<MealPlanApiError> 
         : `Ошибка сервера (${response.status})`
     return new MealPlanApiError(response.status, code, message)
   } catch {
-    return new MealPlanApiError(response.status, 'HTTP_ERROR', `Ошибка сервера (${response.status})`)
+    return new MealPlanApiError(
+      response.status,
+      'HTTP_ERROR',
+      `Ошибка сервера (${response.status})`,
+    )
   }
 }

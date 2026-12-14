@@ -64,8 +64,7 @@ const weekEmpty = computed(() => planIsEmpty(mealPlanState.entries))
 const selectedEditable = computed(() => canEditPlanDate(mealPlanState.selectedDate))
 const weekPrevDisabled = computed(
   () =>
-    mealPlanState.loading ||
-    (mealPlanState.view === 'week' && isWeekPrevDisabled(anchor.value)),
+    mealPlanState.loading || (mealPlanState.view === 'week' && isWeekPrevDisabled(anchor.value)),
 )
 
 const PLAN_RECIPE_PAGE_SIZE = 100
@@ -73,13 +72,10 @@ const DRAG_MIME = 'application/x-meal-plan-recipe'
 
 const recipesSynced = computed(
   () =>
-    recipeCollection.q === recipeQuery.value &&
-    recipeCollection.pageSize === PLAN_RECIPE_PAGE_SIZE,
+    recipeCollection.q === recipeQuery.value && recipeCollection.pageSize === PLAN_RECIPE_PAGE_SIZE,
 )
 
-const showRecipeLoading = computed(
-  () => recipeCollection.loading && !recipesSynced.value,
-)
+const showRecipeLoading = computed(() => recipeCollection.loading && !recipesSynced.value)
 
 const showRecipeEmpty = computed(
   () =>
@@ -189,6 +185,11 @@ function isToday(isoDate: string): boolean {
   return isoDate === formatIsoDate(new Date())
 }
 
+function selectDaySlot(isoDate: string, slot: MealSlot): void {
+  selectDay(isoDate)
+  selectedSlot.value = slot
+}
+
 function slotKey(date: string, slot: MealSlot): string {
   return `${date}:${slot}`
 }
@@ -232,8 +233,7 @@ function onSlotDragOver(event: DragEvent, date: string, slot: MealSlot) {
   event.preventDefault()
   if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
   dropTargetKey.value = slotKey(date, slot)
-  selectDay(date)
-  selectedSlot.value = slot
+  selectDaySlot(date, slot)
 }
 
 function onSlotDragLeave(event: DragEvent, date: string, slot: MealSlot) {
@@ -257,8 +257,7 @@ async function onSlotDrop(event: DragEvent, date: string, slot: MealSlot) {
   onRecipeDragEnd()
   if (!recipeId || !canEditPlanDate(date)) return
   if (entryForRecipeInSlot(mealPlanState.entries, date, slot, recipeId)) return
-  selectDay(date)
-  selectedSlot.value = slot
+  selectDaySlot(date, slot)
   busyRecipeId.value = recipeId
   try {
     await addMealPlanEntry({ date, slot, recipeId })
@@ -290,7 +289,10 @@ async function onSlotDrop(event: DragEvent, date: string, slot: MealSlot) {
     </template>
     <template #default="{ layout }">
       <div class="meal-plan" :class="`meal-plan--${layout}`">
-        <p v-if="mealPlanState.loading && mealPlanState.entries.length === 0" class="meal-plan__status">
+        <p
+          v-if="mealPlanState.loading && mealPlanState.entries.length === 0"
+          class="meal-plan__status"
+        >
           Загрузка…
         </p>
         <p v-if="mealPlanState.error" class="meal-plan__error">{{ mealPlanState.error }}</p>
@@ -371,10 +373,7 @@ async function onSlotDrop(event: DragEvent, date: string, slot: MealSlot) {
                     'meal-plan__slot--drop': dropTargetKey === slotKey(iso, slot),
                     'meal-plan__slot--past': isPastDate(iso),
                   }"
-                  @click="
-                    selectDay(iso);
-                    selectedSlot = slot
-                  "
+                  @click="selectDaySlot(iso, slot)"
                   @dragover="onSlotDragOver($event, iso, slot)"
                   @dragleave="onSlotDragLeave($event, iso, slot)"
                   @drop="onSlotDrop($event, iso, slot)"
@@ -427,9 +426,7 @@ async function onSlotDrop(event: DragEvent, date: string, slot: MealSlot) {
                     :meta="timeLabel(recipe.minutes)"
                     :action="pickAction(recipe.id)"
                     :disabled="
-                      !selectedEditable ||
-                      mealPlanState.mutating ||
-                      busyRecipeId === recipe.id
+                      !selectedEditable || mealPlanState.mutating || busyRecipeId === recipe.id
                     "
                     :draggable="selectedEditable"
                     :dragging="dragRecipeId === recipe.id"
