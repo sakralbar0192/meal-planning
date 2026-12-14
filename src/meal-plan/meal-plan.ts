@@ -31,6 +31,12 @@ export type MealPlanEntryDraft = {
   recipeId: string
 }
 
+export type MealPlanMoveDraft = {
+  date: string
+  slot: MealSlot
+  position?: number
+}
+
 export type PlanView = 'week' | 'month'
 
 export const WEEKDAY_LABELS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'] as const
@@ -190,4 +196,21 @@ export function entryForRecipeInSlot(
   return entries.find(
     (entry) => entry.date === date && entry.slot === slot && entry.recipe.id === recipeId,
   )
+}
+
+export function isNoOpMealPlanMove(
+  entries: MealPlanEntry[],
+  entryId: string,
+  date: string,
+  slot: MealSlot,
+  position?: number,
+): boolean {
+  const current = entries.find((entry) => entry.id === entryId)
+  if (!current || current.date !== date || current.slot !== slot) return false
+  const ordered = entriesForSlot(entries, date, slot)
+  const currentIndex = ordered.findIndex((entry) => entry.id === entryId)
+  if (currentIndex === -1) return false
+  const maxInsert = Math.max(0, ordered.length - 1)
+  const insertAt = position === undefined ? maxInsert : Math.min(Math.max(0, position), maxInsert)
+  return currentIndex === insertAt
 }

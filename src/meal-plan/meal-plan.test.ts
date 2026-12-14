@@ -3,6 +3,7 @@ import { describe, it } from 'node:test'
 import {
   canEditPlanDate,
   entryForRecipeInSlot,
+  isNoOpMealPlanMove,
   isPastDate,
   isWeekPrevDisabled,
   monthGrid,
@@ -110,5 +111,47 @@ describe('past date helpers', () => {
     ]
     assert.equal(entryForRecipeInSlot(entries, '2026-03-11', 'lunch', 'r1')?.id, 'e1')
     assert.equal(entryForRecipeInSlot(entries, '2026-03-11', 'lunch', 'r2'), undefined)
+  })
+})
+
+describe('isNoOpMealPlanMove', () => {
+  const date = '2026-03-11'
+  const slot = 'lunch' as const
+
+  function entry(id: string, position: number, recipeId = id): MealPlanEntry {
+    return {
+      id,
+      date,
+      slot,
+      position,
+      recipe: { id: recipeId, title: id, minutes: 10 },
+    }
+  }
+
+  it('treats append as a move when sparse position matches length - 1 but entry is not last', () => {
+    const entries = [entry('a', 0), entry('b', 1), entry('c', 2)]
+    // After deleting a middle sibling elsewhere, leftover can look like [b:1, c:2]
+    const sparse = [entry('b', 1), entry('c', 2)]
+    assert.equal(isNoOpMealPlanMove(sparse, 'b', date, slot), false)
+    assert.equal(isNoOpMealPlanMove(entries, 'c', date, slot), true)
+  })
+
+  it('treats append as no-op only when the entry is already last by order', () => {
+    const entries = [entry('a', 0), entry('b', 5)]
+    assert.equal(isNoOpMealPlanMove(entries, 'b', date, slot), true)
+    assert.equal(isNoOpMealPlanMove(entries, 'a', date, slot), false)
+  })
+
+  it('detects reorder no-op and real reorder by target index', () => {
+    const entries = [entry('a', 0), entry('b', 2), entry('c', 5)]
+    assert.equal(isNoOpMealPlanMove(entries, 'b', date, slot, 1), true)
+    assert.equal(isNoOpMealPlanMove(entries, 'b', date, slot, 0), false)
+    assert.equal(isNoOpMealPlanMove(entries, 'c', date, slot, 0), false)
+  })
+
+  it('is not a no-op when date or slot changes', () => {
+    const entries = [entry('a', 0)]
+    assert.equal(isNoOpMealPlanMove(entries, 'a', date, 'dinner'), false)
+    assert.equal(isNoOpMealPlanMove(entries, 'a', '2026-03-12', slot), false)
   })
 })
