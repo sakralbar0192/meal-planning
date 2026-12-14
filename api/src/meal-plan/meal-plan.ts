@@ -22,6 +22,12 @@ export type MealPlanEntryDraft = {
   recipeId: string
 }
 
+export type MealPlanMoveDraft = {
+  date: string
+  slot: MealSlot
+  position?: number
+}
+
 export function isMealSlot(value: string): value is MealSlot {
   return (MEAL_SLOTS as readonly string[]).includes(value)
 }

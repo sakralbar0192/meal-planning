@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query } from '@nestjs/common'
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common'
 import type { MealPlanEntry } from './meal-plan'
 import { MealPlanService } from './meal-plan.service'
 
@@ -15,6 +15,11 @@ export class MealPlanController {
   @HttpCode(201)
   create(@Body() body: unknown): Promise<MealPlanEntry> {
     return this.mealPlan.create(body)
+  }
+
+  @Patch(':id')
+  move(@Param('id') id: string, @Body() body: unknown): Promise<MealPlanEntry> {
+    return this.mealPlan.move(id, body)
   }
 
   @Delete(':id')
