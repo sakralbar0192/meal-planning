@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import {
+  monthGrid,
+  monthRange,
+  parseIsoDate,
+  startOfWeek,
+  weekDates,
+  weekRange,
+} from './meal-plan.ts'
+
+describe('parseIsoDate', () => {
+  it('parses a valid calendar date', () => {
+    const date = parseIsoDate('2026-03-15')
+    assert.ok(date)
+    assert.equal(date.getFullYear(), 2026)
+    assert.equal(date.getMonth(), 2)
+    assert.equal(date.getDate(), 15)
+  })
+
+  it('rejects invalid format and impossible dates', () => {
+    assert.equal(parseIsoDate('2026/03/15'), null)
+    assert.equal(parseIsoDate('2026-02-30'), null)
+    assert.equal(parseIsoDate(''), null)
+  })
+})
+
+describe('startOfWeek and weekDates', () => {
+  it('starts the week on Monday and ends on Sunday', () => {
+    const wednesday = new Date(2026, 2, 11)
+    const start = startOfWeek(wednesday)
+    assert.equal(start.getDay(), 1)
+    assert.equal(start.getFullYear(), 2026)
+    assert.equal(start.getMonth(), 2)
+    assert.equal(start.getDate(), 9)
+
+    const days = weekDates(wednesday)
+    assert.deepEqual(days, [
+      '2026-03-09',
+      '2026-03-10',
+      '2026-03-11',
+      '2026-03-12',
+      '2026-03-13',
+      '2026-03-14',
+      '2026-03-15',
+    ])
+  })
+})
+
+describe('weekRange and monthRange', () => {
+  it('returns inclusive week bounds', () => {
+    assert.deepEqual(weekRange(new Date(2026, 2, 11)), {
+      from: '2026-03-09',
+      to: '2026-03-15',
+    })
+  })
+
+  it('returns first and last day of the month', () => {
+    assert.deepEqual(monthRange(new Date(2026, 1, 15)), {
+      from: '2026-02-01',
+      to: '2026-02-28',
+    })
+  })
+})
+
+describe('monthGrid', () => {
+  it('builds 42 cells and marks in-month days', () => {
+    const today = new Date(2026, 2, 10)
+    const cells = monthGrid(new Date(2026, 2, 1), today)
+    assert.equal(cells.length, 42)
+    assert.equal(cells.filter((cell) => cell.inMonth).length, 31)
+    assert.equal(cells[0]?.date, '2026-02-23')
+    assert.equal(cells[0]?.inMonth, false)
+    const todayCell = cells.find((cell) => cell.date === '2026-03-10')
+    assert.ok(todayCell)
+    assert.equal(todayCell.isToday, true)
+    assert.equal(todayCell.inMonth, true)
+  })
+})

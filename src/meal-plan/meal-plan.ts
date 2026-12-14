@@ -1,0 +1,181 @@
+export const MEAL_SLOTS = [
+  'breakfast',
+  'snack',
+  'lunch',
+  'afternoon',
+  'dinner',
+  'late',
+] as const
+
+export type MealSlot = (typeof MEAL_SLOTS)[number]
+
+export const MEAL_SLOT_LABELS: Record<MealSlot, string> = {
+  breakfast: 'Завтрак',
+  snack: 'Перекус',
+  lunch: 'Обед',
+  afternoon: 'Полдник',
+  dinner: 'Ужин',
+  late: 'Поздний ужин',
+}
+
+export type MealPlanRecipeSnapshot = {
+  id: string
+  title: string
+  minutes: number
+}
+
+export type MealPlanEntry = {
+  id: string
+  date: string
+  slot: MealSlot
+  position: number
+  recipe: MealPlanRecipeSnapshot
+}
+
+export type MealPlanEntryDraft = {
+  date: string
+  slot: MealSlot
+  recipeId: string
+}
+
+export type PlanView = 'week' | 'month'
+
+export const WEEKDAY_LABELS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'] as const
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+
+export function isMealSlot(value: string): value is MealSlot {
+  return (MEAL_SLOTS as readonly string[]).includes(value)
+}
+
+export function parseIsoDate(value: string): Date | null {
+  if (!DATE_RE.test(value)) return null
+  const [yearText, monthText, dayText] = value.split('-')
+  const year = Number(yearText)
+  const month = Number(monthText)
+  const day = Number(dayText)
+  const date = new Date(year, month - 1, day)
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day
+  ) {
+    return null
+  }
+  return date
+}
+
+export function formatIsoDate(date: Date): string {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+export function startOfWeek(date: Date): Date {
+  const result = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+  const day = result.getDay()
+  const offset = day === 0 ? -6 : 1 - day
+  result.setDate(result.getDate() + offset)
+  return result
+}
+
+export function addDays(date: Date, days: number): Date {
+  const result = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+  result.setDate(result.getDate() + days)
+  return result
+}
+
+export function weekDates(anchor: Date): string[] {
+  const start = startOfWeek(anchor)
+  return Array.from({ length: 7 }, (_, index) => formatIsoDate(addDays(start, index)))
+}
+
+export function weekRange(anchor: Date): { from: string; to: string } {
+  const days = weekDates(anchor)
+  return { from: days[0]!, to: days[6]! }
+}
+
+export function monthRange(anchor: Date): { from: string; to: string } {
+  const year = anchor.getFullYear()
+  const month = anchor.getMonth()
+  const from = formatIsoDate(new Date(year, month, 1))
+  const to = formatIsoDate(new Date(year, month + 1, 0))
+  return { from, to }
+}
+
+export type MonthCell = {
+  date: string
+  day: number
+  inMonth: boolean
+  isToday: boolean
+}
+
+export function monthGrid(anchor: Date, today = new Date()): MonthCell[] {
+  const year = anchor.getFullYear()
+  const month = anchor.getMonth()
+  const first = new Date(year, month, 1)
+  const start = startOfWeek(first)
+  const todayIso = formatIsoDate(today)
+  return Array.from({ length: 42 }, (_, index) => {
+    const date = addDays(start, index)
+    const iso = formatIsoDate(date)
+    return {
+      date: iso,
+      day: date.getDate(),
+      inMonth: date.getMonth() === month,
+      isToday: iso === todayIso,
+    }
+  })
+}
+
+export function shiftWeek(anchor: Date, weeks: number): Date {
+  return addDays(startOfWeek(anchor), weeks * 7)
+}
+
+export function shiftMonth(anchor: Date, months: number): Date {
+  return new Date(anchor.getFullYear(), anchor.getMonth() + months, 1)
+}
+
+export function monthTitle(anchor: Date): string {
+  return new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric' }).format(anchor)
+}
+
+export function weekTitle(anchor: Date): string {
+  const days = weekDates(anchor)
+  const from = parseIsoDate(days[0]!)!
+  const to = parseIsoDate(days[6]!)!
+  const fromText = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short' }).format(from)
+  const toText = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short' }).format(to)
+  return `${fromText} – ${toText}`
+}
+
+export function weekdayIndex(isoDate: string): number {
+  const date = parseIsoDate(isoDate)
+  if (!date) return 0
+  const day = date.getDay()
+  return day === 0 ? 6 : day - 1
+}
+
+export function entriesForDate(entries: MealPlanEntry[], date: string): MealPlanEntry[] {
+  return entries.filter((entry) => entry.date === date)
+}
+
+export function entriesForSlot(
+  entries: MealPlanEntry[],
+  date: string,
+  slot: MealSlot,
+): MealPlanEntry[] {
+  return entries
+    .filter((entry) => entry.date === date && entry.slot === slot)
+    .slice()
+    .sort((a, b) => a.position - b.position)
+}
+
+export function planIsEmpty(entries: MealPlanEntry[]): boolean {
+  return entries.length === 0
+}
+
+export function datesWithEntries(entries: MealPlanEntry[]): Set<string> {
+  return new Set(entries.map((entry) => entry.date))
+}
