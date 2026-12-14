@@ -179,3 +179,26 @@ export function planIsEmpty(entries: MealPlanEntry[]): boolean {
 export function datesWithEntries(entries: MealPlanEntry[]): Set<string> {
   return new Set(entries.map((entry) => entry.date))
 }
+
+export function isPastDate(isoDate: string, today = new Date()): boolean {
+  return isoDate < formatIsoDate(today)
+}
+
+export function canEditPlanDate(isoDate: string, today = new Date()): boolean {
+  return Boolean(parseIsoDate(isoDate)) && !isPastDate(isoDate, today)
+}
+
+export function isWeekPrevDisabled(anchor: Date, today = new Date()): boolean {
+  return startOfWeek(anchor).getTime() <= startOfWeek(today).getTime()
+}
+
+export function entryForRecipeInSlot(
+  entries: MealPlanEntry[],
+  date: string,
+  slot: MealSlot,
+  recipeId: string,
+): MealPlanEntry | undefined {
+  return entries.find(
+    (entry) => entry.date === date && entry.slot === slot && entry.recipe.id === recipeId,
+  )
+}

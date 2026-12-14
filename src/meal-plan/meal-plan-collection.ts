@@ -1,7 +1,9 @@
 import { reactive } from 'vue'
 import type { MealPlanEntry, MealPlanEntryDraft, PlanView } from './meal-plan.ts'
 import {
+  canEditPlanDate,
   formatIsoDate,
+  isWeekPrevDisabled,
   monthRange,
   parseIsoDate,
   shiftMonth,
@@ -49,6 +51,7 @@ export function setSelectedDate(isoDate: string): void {
 
 export function goPrevPeriod(): void {
   const anchor = parseIsoDate(mealPlanState.anchorDate) ?? new Date()
+  if (mealPlanState.view === 'week' && isWeekPrevDisabled(anchor)) return
   const next =
     mealPlanState.view === 'week' ? shiftWeek(anchor, -1) : shiftMonth(anchor, -1)
   mealPlanState.anchorDate = formatIsoDate(next)
@@ -83,6 +86,11 @@ export async function loadMealPlan(): Promise<void> {
 }
 
 export async function addMealPlanEntry(draft: MealPlanEntryDraft): Promise<MealPlanEntry> {
+  if (!canEditPlanDate(draft.date)) {
+    const error = new Error('Нельзя добавить блюдо на прошедшую дату')
+    mealPlanState.error = error.message
+    throw error
+  }
   mealPlanState.mutating = true
   mealPlanState.error = ''
   try {
@@ -108,6 +116,12 @@ export async function addMealPlanEntry(draft: MealPlanEntryDraft): Promise<MealP
 }
 
 export async function removeMealPlanEntry(id: string): Promise<void> {
+  const existing = mealPlanState.entries.find((entry) => entry.id === id)
+  if (existing && !canEditPlanDate(existing.date)) {
+    const error = new Error('Нельзя изменить прошедший день')
+    mealPlanState.error = error.message
+    throw error
+  }
   mealPlanState.mutating = true
   mealPlanState.error = ''
   try {

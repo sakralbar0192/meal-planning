@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
+  canEditPlanDate,
+  entryForRecipeInSlot,
+  isPastDate,
+  isWeekPrevDisabled,
   monthGrid,
   monthRange,
   parseIsoDate,
   startOfWeek,
   weekDates,
   weekRange,
+  type MealPlanEntry,
 } from './meal-plan.ts'
 
 describe('parseIsoDate', () => {
@@ -75,5 +80,35 @@ describe('monthGrid', () => {
     assert.ok(todayCell)
     assert.equal(todayCell.isToday, true)
     assert.equal(todayCell.inMonth, true)
+  })
+})
+
+describe('past date helpers', () => {
+  const today = new Date(2026, 2, 11)
+
+  it('marks dates before today as past and not editable', () => {
+    assert.equal(isPastDate('2026-03-10', today), true)
+    assert.equal(isPastDate('2026-03-11', today), false)
+    assert.equal(canEditPlanDate('2026-03-10', today), false)
+    assert.equal(canEditPlanDate('2026-03-11', today), true)
+  })
+
+  it('disables week prev on the current week and keeps it for future weeks', () => {
+    assert.equal(isWeekPrevDisabled(new Date(2026, 2, 11), today), true)
+    assert.equal(isWeekPrevDisabled(new Date(2026, 2, 16), today), false)
+  })
+
+  it('finds an entry for a recipe in a slot', () => {
+    const entries: MealPlanEntry[] = [
+      {
+        id: 'e1',
+        date: '2026-03-11',
+        slot: 'lunch',
+        position: 0,
+        recipe: { id: 'r1', title: 'Суп', minutes: 30 },
+      },
+    ]
+    assert.equal(entryForRecipeInSlot(entries, '2026-03-11', 'lunch', 'r1')?.id, 'e1')
+    assert.equal(entryForRecipeInSlot(entries, '2026-03-11', 'lunch', 'r2'), undefined)
   })
 })
