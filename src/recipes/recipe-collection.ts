@@ -31,9 +31,12 @@ export const recipeCollection = reactive<RecipeCollectionState>({
 
 let loadSequence = 0
 
-export async function loadRecipes(options: { q?: string; page?: number } = {}): Promise<void> {
+export async function loadRecipes(
+  options: { q?: string; page?: number; pageSize?: number } = {},
+): Promise<void> {
   const q = options.q ?? recipeCollection.q
   const page = options.page ?? recipeCollection.page
+  const pageSize = options.pageSize ?? recipeCollection.pageSize
   const sequence = ++loadSequence
   recipeCollection.loading = true
   recipeCollection.error = ''
@@ -41,12 +44,12 @@ export async function loadRecipes(options: { q?: string; page?: number } = {}): 
     const result = await listRecipes({
       q,
       page,
-      pageSize: recipeCollection.pageSize,
+      pageSize,
     })
     if (sequence !== loadSequence) return
     if (result.items.length === 0 && result.total > 0 && result.page > 1) {
       const lastPage = Math.max(1, Math.ceil(result.total / result.pageSize))
-      await loadRecipes({ q, page: lastPage })
+      await loadRecipes({ q, page: lastPage, pageSize })
       return
     }
     recipeCollection.items.splice(0, recipeCollection.items.length, ...result.items)
