@@ -1,4 +1,4 @@
-import type { MealPlanEntry, MealPlanEntryDraft } from './meal-plan.ts'
+import type { MealPlanEntry, MealPlanEntryDraft, MealPlanMoveDraft } from './meal-plan.ts'
 
 export class MealPlanApiError extends Error {
   readonly status: number
@@ -22,6 +22,14 @@ export function listMealPlan(from: string, to: string): Promise<MealPlanEntry[]>
 export function createMealPlanEntry(draft: MealPlanEntryDraft): Promise<MealPlanEntry> {
   return requestJson<MealPlanEntry>('/meal-plan', {
     method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(draft),
+  })
+}
+
+export function patchMealPlanEntry(id: string, draft: MealPlanMoveDraft): Promise<MealPlanEntry> {
+  return requestJson<MealPlanEntry>(`/meal-plan/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(draft),
   })

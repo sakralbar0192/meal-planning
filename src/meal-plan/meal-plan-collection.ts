@@ -1,5 +1,11 @@
 import { reactive } from 'vue'
-import type { MealPlanEntry, MealPlanEntryDraft, PlanView } from './meal-plan.ts'
+import type {
+  MealPlanEntry,
+  MealPlanEntryDraft,
+  MealPlanMoveDraft,
+  MealSlot,
+  PlanView,
+} from './meal-plan.ts'
 import {
   canEditPlanDate,
   formatIsoDate,
@@ -10,7 +16,12 @@ import {
   shiftWeek,
   weekRange,
 } from './meal-plan.ts'
-import { createMealPlanEntry, deleteMealPlanEntry, listMealPlan } from './meal-plan-api.ts'
+import {
+  createMealPlanEntry,
+  deleteMealPlanEntry,
+  listMealPlan,
+  patchMealPlanEntry,
+} from './meal-plan-api.ts'
 
 type MealPlanState = {
   view: PlanView
@@ -128,6 +139,71 @@ export async function removeMealPlanEntry(id: string): Promise<void> {
   } finally {
     mealPlanState.mutating = false
   }
+}
+
+export async function moveMealPlanEntry(
+  id: string,
+  draft: MealPlanMoveDraft,
+): Promise<MealPlanEntry> {
+  const existing = mealPlanState.entries.find((entry) => entry.id === id)
+  if (!existing) {
+    const error = new Error('Запись плана не найдена')
+    mealPlanState.error = error.message
+    throw error
+  }
+  if (!canEditPlanDate(existing.date) || !canEditPlanDate(draft.date)) {
+    const error = new Error('Нельзя изменить прошедший день')
+    mealPlanState.error = error.message
+    throw error
+  }
+  mealPlanState.mutating = true
+  mealPlanState.error = ''
+  try {
+    const previousDate = existing.date
+    const previousSlot = existing.slot
+    const moved = await patchMealPlanEntry(id, draft)
+    applyLocalMove(mealPlanState.entries, moved, previousDate, previousSlot)
+    mealPlanState.selectedDate = moved.date
+    mealPlanState.anchorDate = moved.date
+    return moved
+  } catch (error) {
+    mealPlanState.error = errorMessage(error)
+    throw error
+  } finally {
+    mealPlanState.mutating = false
+  }
+}
+
+function applyLocalMove(
+  entries: MealPlanEntry[],
+  moved: MealPlanEntry,
+  previousDate: string,
+  previousSlot: MealSlot,
+): void {
+  const without = entries.filter((entry) => entry.id !== moved.id)
+  if (previousDate !== moved.date || previousSlot !== moved.slot) {
+    renumberSlot(without, previousDate, previousSlot)
+  }
+  const targetOthers = without
+    .filter((entry) => entry.date === moved.date && entry.slot === moved.slot)
+    .sort((left, right) => left.position - right.position)
+  const rest = without.filter((entry) => entry.date !== moved.date || entry.slot !== moved.slot)
+  const insertAt = Math.min(Math.max(0, moved.position), targetOthers.length)
+  const nextMoved = { ...moved }
+  targetOthers.splice(insertAt, 0, nextMoved)
+  targetOthers.forEach((entry, index) => {
+    entry.position = index
+  })
+  entries.splice(0, entries.length, ...rest, ...targetOthers)
+}
+
+function renumberSlot(entries: MealPlanEntry[], date: string, slot: MealSlot): void {
+  const slotEntries = entries
+    .filter((entry) => entry.date === date && entry.slot === slot)
+    .sort((left, right) => left.position - right.position)
+  slotEntries.forEach((entry, index) => {
+    entry.position = index
+  })
 }
 
 function errorMessage(error: unknown): string {
