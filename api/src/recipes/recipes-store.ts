@@ -1,3 +1,4 @@
+import type { IngredientAiRunRecord } from '../ingredient-ai/ingredient-enrichment'
 import type { Recipe } from './recipe'
 
 export const RECIPES_STORE = Symbol('RECIPES_STORE')
@@ -23,4 +24,6 @@ export interface RecipesStore {
   remove(id: string): Promise<boolean>
   listIngredientNames(): Promise<string[]>
   listUnits(): Promise<string[]>
+  listIngredientNamesByCategory(): Promise<Map<string, string[]>>
+  insertAiRun(run: IngredientAiRunRecord): Promise<void>
 }

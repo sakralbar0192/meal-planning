@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { Database } from '../db/database'
+import { DEFAULT_INGREDIENT_CATEGORY } from '../ingredient-ai/ingredient-categories'
 import { isMealSlot } from '../meal-plan/meal-plan'
 import type { ShoppingListPeriod } from './shopping-list'
 import { isEntryInShoppingPeriod } from './shopping-list-validation'
@@ -17,6 +18,7 @@ type OverlayRow = {
 type IngredientRow = {
   name: string
   amount: string
+  category: string
   date: string
   slot: string
 }
@@ -27,7 +29,7 @@ export class PgShoppingListStore implements ShoppingListStore {
 
   async listPlanIngredients(period: ShoppingListPeriod): Promise<PlanIngredientRow[]> {
     const result = await this.database.pool.query<IngredientRow>(
-      `SELECT ri.name, ri.amount, to_char(e.date, 'YYYY-MM-DD') AS date, e.slot
+      `SELECT ri.name, ri.amount, ri.category, to_char(e.date, 'YYYY-MM-DD') AS date, e.slot
        FROM meal_plan_entries e
        JOIN recipe_ingredients ri ON ri.recipe_id = e.recipe_id
        WHERE e.date >= $1::date AND e.date <= $2::date
@@ -39,7 +41,11 @@ export class PgShoppingListStore implements ShoppingListStore {
         if (!isMealSlot(row.slot)) return false
         return isEntryInShoppingPeriod(row.date, row.slot, period)
       })
-      .map((row) => ({ name: row.name, amount: row.amount }))
+      .map((row) => ({
+        name: row.name,
+        amount: row.amount,
+        category: row.category || DEFAULT_INGREDIENT_CATEGORY,
+      }))
   }
 
   async listOverlays(period: ShoppingListPeriod): Promise<ShoppingListOverlay[]> {

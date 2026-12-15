@@ -7,6 +7,7 @@ export type ShoppingListItem = {
   kind: ShoppingListItemKind
   name: string
   amount: string
+  category: string
   checked: boolean
 }
 

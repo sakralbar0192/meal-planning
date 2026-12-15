@@ -8,6 +8,7 @@ export type ShoppingListOverlay = {
 export type PlanIngredientRow = {
   name: string
   amount: string
+  category: string
 }
 
 export const SHOPPING_LIST_STORE = Symbol('SHOPPING_LIST_STORE')

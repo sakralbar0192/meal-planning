@@ -1,4 +1,5 @@
 import { isMealSlot, MEAL_SLOT_LABELS, MEAL_SLOTS, type MealSlot } from '../meal-plan/meal-plan.ts'
+import { INGREDIENT_CATEGORIES, normalizeIngredientCategory } from './ingredient-categories.ts'
 
 export type ShoppingListItemKind = 'aggregated'
 
@@ -7,7 +8,13 @@ export type ShoppingListItem = {
   kind: ShoppingListItemKind
   name: string
   amount: string
+  category: string
   checked: boolean
+}
+
+export type ShoppingListSection = {
+  category: string
+  items: readonly ShoppingListItem[]
 }
 
 export type ShoppingList = {
@@ -59,6 +66,26 @@ export function slotLabel(slot: MealSlot): string {
 
 export function isEmptyShoppingList(items: readonly ShoppingListItem[]): boolean {
   return items.length === 0
+}
+
+export function groupShoppingItemsByCategory(
+  items: readonly ShoppingListItem[],
+): ShoppingListSection[] {
+  const buckets = new Map<string, ShoppingListItem[]>()
+  for (const item of items) {
+    const category = normalizeIngredientCategory(item.category)
+    const list = buckets.get(category) ?? []
+    list.push(item)
+    buckets.set(category, list)
+  }
+
+  const sections: ShoppingListSection[] = []
+  for (const category of INGREDIENT_CATEGORIES) {
+    const list = buckets.get(category)
+    if (!list || list.length === 0) continue
+    sections.push({ category, items: list })
+  }
+  return sections
 }
 
 export function comparePeriodPoint(

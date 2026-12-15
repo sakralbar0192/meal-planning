@@ -1,6 +1,8 @@
 import { Injectable, OnModuleInit } from '@nestjs/common'
 import type { PoolClient } from 'pg'
 import { Database } from '../db/database'
+import { DEFAULT_INGREDIENT_CATEGORY } from '../ingredient-ai/ingredient-categories'
+import type { IngredientAiRunRecord } from '../ingredient-ai/ingredient-enrichment'
 import { extractUnit } from './recipe-amount'
 import { copyRecipe, type Ingredient, type Recipe, type Step } from './recipe'
 import type { RecipeListPage, RecipeListQuery, RecipesStore } from './recipes-store'
@@ -19,6 +21,9 @@ type IngredientRow = {
   recipe_id: string
   name: string
   amount: string
+  category: string
+  name_original: string | null
+  ai_run_id: string | null
   position: number
 }
 
@@ -168,6 +173,42 @@ export class PgRecipesStore implements RecipesStore, OnModuleInit {
     return units
   }
 
+  async listIngredientNamesByCategory(): Promise<Map<string, string[]>> {
+    const result = await this.database.pool.query<{ category: string; name: string }>(
+      `SELECT category, TRIM(name) AS name
+       FROM recipe_ingredients
+       WHERE TRIM(name) <> ''
+       GROUP BY category, TRIM(name)
+       ORDER BY category ASC, MIN(LOWER(TRIM(name))) ASC`,
+    )
+    const map = new Map<string, string[]>()
+    for (const row of result.rows) {
+      const category = row.category || DEFAULT_INGREDIENT_CATEGORY
+      const list = map.get(category) ?? []
+      list.push(row.name)
+      map.set(category, list)
+    }
+    return map
+  }
+
+  async insertAiRun(run: IngredientAiRunRecord): Promise<void> {
+    await this.database.pool.query(
+      `INSERT INTO ingredient_ai_runs
+         (id, recipe_id, model, status, summary, decisions_json, request_excerpt, response_excerpt)
+       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8)`,
+      [
+        run.id,
+        run.recipeId,
+        run.model,
+        run.status,
+        run.summary,
+        JSON.stringify(run.decisions),
+        run.requestExcerpt,
+        run.responseExcerpt,
+      ],
+    )
+  }
+
   private async seedIfEmpty(): Promise<void> {
     const count = await this.database.pool.query<{ count: string }>(
       `SELECT COUNT(*)::text AS count FROM recipes`,
@@ -201,9 +242,19 @@ export class PgRecipesStore implements RecipesStore, OnModuleInit {
   private async insertChildren(client: PoolClient, recipe: Recipe): Promise<void> {
     for (const [index, ingredient] of recipe.ingredients.entries()) {
       await client.query(
-        `INSERT INTO recipe_ingredients (id, recipe_id, name, amount, position)
-         VALUES ($1, $2, $3, $4, $5)`,
-        [ingredient.id, recipe.id, ingredient.name, ingredient.amount, index],
+        `INSERT INTO recipe_ingredients
+           (id, recipe_id, name, amount, category, name_original, ai_run_id, position)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [
+          ingredient.id,
+          recipe.id,
+          ingredient.name,
+          ingredient.amount,
+          ingredient.category || DEFAULT_INGREDIENT_CATEGORY,
+          ingredient.nameOriginal ?? null,
+          ingredient.aiRunId ?? null,
+          index,
+        ],
       )
     }
     for (const [index, step] of recipe.steps.entries()) {
@@ -220,7 +271,7 @@ export class PgRecipesStore implements RecipesStore, OnModuleInit {
     stepsByRecipe: Map<string, Step[]>
   }> {
     const ingredientsResult = await this.database.pool.query<IngredientRow>(
-      `SELECT id, recipe_id, name, amount, position
+      `SELECT id, recipe_id, name, amount, category, name_original, ai_run_id, position
        FROM recipe_ingredients
        WHERE recipe_id = ANY($1::text[])
        ORDER BY recipe_id ASC, position ASC`,
@@ -237,7 +288,14 @@ export class PgRecipesStore implements RecipesStore, OnModuleInit {
     const ingredientsByRecipe = new Map<string, Ingredient[]>()
     for (const row of ingredientsResult.rows) {
       const list = ingredientsByRecipe.get(row.recipe_id) ?? []
-      list.push({ id: row.id, name: row.name, amount: row.amount })
+      list.push({
+        id: row.id,
+        name: row.name,
+        amount: row.amount,
+        category: row.category || DEFAULT_INGREDIENT_CATEGORY,
+        nameOriginal: row.name_original,
+        aiRunId: row.ai_run_id,
+      })
       ingredientsByRecipe.set(row.recipe_id, list)
     }
 

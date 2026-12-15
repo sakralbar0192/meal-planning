@@ -1,3 +1,5 @@
+import { DEFAULT_INGREDIENT_CATEGORY } from '../ingredient-ai/ingredient-categories'
+
 const BY_TASTE_AMOUNT = 'по вкусу'
 
 export function isByTasteAmount(amount: string): boolean {
@@ -59,18 +61,21 @@ export function sourceKeyFromAggregatedId(id: string): string | null {
 export type IngredientInput = {
   name: string
   amount: string
+  category?: string
 }
 
 export type AggregatedIngredient = {
   sourceKey: string
   name: string
   amount: string
+  category: string
 }
 
 export function aggregateIngredients(inputs: readonly IngredientInput[]): AggregatedIngredient[] {
   type Bucket = {
     sourceKey: string
     displayName: string
+    category: string
     parsed: ParsedAmount
     sum: number
   }
@@ -80,6 +85,8 @@ export function aggregateIngredients(inputs: readonly IngredientInput[]): Aggreg
     const name = input.name.trim().replace(/\s+/g, ' ')
     if (name === '') continue
     const amount = input.amount.trim()
+    const category =
+      (input.category ?? DEFAULT_INGREDIENT_CATEGORY).trim() || DEFAULT_INGREDIENT_CATEGORY
     const sourceKey = aggregationSourceKey(name, amount)
     const parsed = parseAmount(amount)
     const existing = buckets.get(sourceKey)
@@ -87,6 +94,7 @@ export function aggregateIngredients(inputs: readonly IngredientInput[]): Aggreg
       buckets.set(sourceKey, {
         sourceKey,
         displayName: name,
+        category,
         parsed,
         sum: parsed.kind === 'quantity' ? parsed.value : 0,
       })
@@ -111,6 +119,7 @@ export function aggregateIngredients(inputs: readonly IngredientInput[]): Aggreg
         sourceKey: bucket.sourceKey,
         name: bucket.displayName,
         amount,
+        category: bucket.category,
       }
     })
     .sort((a, b) => a.name.localeCompare(b.name, 'ru'))

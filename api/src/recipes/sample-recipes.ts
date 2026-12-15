@@ -14,10 +14,10 @@ export const sampleRecipes: readonly Recipe[] = [
     servings: 4,
     description: 'Простой семейный ужин на будний вечер. Соус готовится пока варится паста.',
     ingredients: [
-      { id: 'pasta-ing-1', name: 'Паста', amount: '400 г' },
-      { id: 'pasta-ing-2', name: 'Помидоры', amount: '4 шт' },
-      { id: 'pasta-ing-3', name: 'Базилик', amount: 'пучок' },
-      { id: 'pasta-ing-4', name: 'Чеснок', amount: '2 зубчика' },
+      { id: 'pasta-ing-1', name: 'Паста', amount: '400 г', category: 'Бакалея' },
+      { id: 'pasta-ing-2', name: 'Помидоры', amount: '4 шт', category: 'Овощи' },
+      { id: 'pasta-ing-3', name: 'Базилик', amount: 'пучок', category: 'Овощи' },
+      { id: 'pasta-ing-4', name: 'Чеснок', amount: '2 зубчика', category: 'Овощи' },
     ],
     steps: [
       {

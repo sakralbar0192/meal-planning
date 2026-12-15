@@ -31,6 +31,7 @@ export class ShoppingListService {
       kind: 'aggregated',
       name: row.name,
       amount: row.amount,
+      category: row.category,
       checked: overlayByKey.get(row.sourceKey)?.checked ?? false,
     }))
 
@@ -68,6 +69,7 @@ export class ShoppingListService {
       kind: 'aggregated',
       name: aggregated.name,
       amount: aggregated.amount,
+      category: aggregated.category,
       checked: overlay.checked,
     }
   }

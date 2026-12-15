@@ -1,13 +1,27 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { notFound } from '../common/api-error'
-import { createRecipe, updateRecipeFromDraft, type Recipe } from './recipe'
+import {
+  IngredientEnrichmentService,
+  type EnrichedIngredient,
+  type IngredientAiRunRecord,
+} from '../ingredient-ai/ingredient-enrichment'
+import { partitionIngredientsForEnrichment } from './ingredient-partition'
+import { createRecipe, updateRecipeFromDraft, type Ingredient, type Recipe } from './recipe'
 import { parseRecipeListQuery } from './recipe-list-query'
 import { parseRecipeDraft } from './recipe-validation'
 import { RECIPES_STORE, type RecipeListPage, type RecipesStore } from './recipes-store'
 
+type ApplyEnrichmentResult = {
+  ingredients: Ingredient[]
+  run: IngredientAiRunRecord | null
+}
+
 @Injectable()
 export class RecipesService {
-  constructor(@Inject(RECIPES_STORE) private readonly store: RecipesStore) {}
+  constructor(
+    @Inject(RECIPES_STORE) private readonly store: RecipesStore,
+    private readonly enrichment: IngredientEnrichmentService,
+  ) {}
 
   list(raw: Record<string, string | undefined>): Promise<RecipeListPage> {
     return this.store.list(parseRecipeListQuery(raw))
@@ -23,8 +37,20 @@ export class RecipesService {
 
   async create(body: unknown): Promise<Recipe> {
     const draft = parseRecipeDraft(body)
-    const recipe = createRecipe(draft, crypto.randomUUID())
-    return this.store.insert(recipe)
+    const id = crypto.randomUUID()
+    const applied = await this.applyEnrichment(id, [], draft.ingredients)
+    const recipe = createRecipe(
+      {
+        ...draft,
+        ingredients: applied.ingredients,
+      },
+      id,
+    )
+    const saved = await this.store.insert(recipe)
+    if (applied.run) {
+      await this.store.insertAiRun(applied.run)
+    }
+    return saved
   }
 
   async update(id: string, body: unknown): Promise<Recipe> {
@@ -33,10 +59,17 @@ export class RecipesService {
       throw notFound('Рецепт не найден')
     }
     const draft = parseRecipeDraft(body)
-    const updated = updateRecipeFromDraft(existing, draft)
+    const applied = await this.applyEnrichment(id, existing.ingredients, draft.ingredients)
+    const updated = updateRecipeFromDraft(existing, {
+      ...draft,
+      ingredients: applied.ingredients,
+    })
     const saved = await this.store.replace(id, updated)
     if (!saved) {
       throw notFound('Рецепт не найден')
+    }
+    if (applied.run) {
+      await this.store.insertAiRun(applied.run)
     }
     return saved
   }
@@ -53,5 +86,58 @@ export class RecipesService {
 
   listUnits(): Promise<string[]> {
     return this.store.listUnits()
+  }
+
+  private async applyEnrichment(
+    recipeId: string,
+    existingIngredients: readonly Ingredient[],
+    draftIngredients: readonly Ingredient[],
+  ): Promise<ApplyEnrichmentResult> {
+    const slots = partitionIngredientsForEnrichment(existingIngredients, draftIngredients)
+    const toEnrich = slots
+      .filter((slot) => slot.kind === 'enrich')
+      .map((slot) => slot.draft)
+
+    if (toEnrich.length === 0) {
+      return {
+        ingredients: slots.map((slot) => {
+          if (slot.kind !== 'kept') {
+            throw new Error('Expected kept slot when enrichment list is empty')
+          }
+          return slot.ingredient
+        }),
+        run: null,
+      }
+    }
+
+    const existingNamesByCategory = await this.store.listIngredientNamesByCategory()
+    const enriched = await this.enrichment.enrichIngredients(
+      recipeId,
+      toEnrich,
+      existingNamesByCategory,
+    )
+    const byId = new Map<string, EnrichedIngredient>(
+      enriched.ingredients.map((ingredient) => [ingredient.id, ingredient]),
+    )
+
+    const ingredients: Ingredient[] = slots.map((slot) => {
+      if (slot.kind === 'kept') {
+        return slot.ingredient
+      }
+      const next = byId.get(slot.draft.id)
+      if (!next) {
+        throw new Error(`Missing enrichment result for ingredient ${slot.draft.id}`)
+      }
+      return {
+        id: next.id,
+        name: next.name,
+        amount: next.amount,
+        category: next.category,
+        nameOriginal: next.nameOriginal,
+        aiRunId: next.aiRunId,
+      }
+    })
+
+    return { ingredients, run: enriched.run }
   }
 }

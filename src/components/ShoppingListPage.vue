@@ -17,6 +17,7 @@ import {
 import {
   formatEndpointLabel,
   formatPeriodLabel,
+  groupShoppingItemsByCategory,
   isEmptyShoppingList,
   isEndDateDisabled,
   isEndSlotDisabled,
@@ -50,6 +51,7 @@ const pickerAnchor = computed(() => parseIsoDate(shoppingListState.pickerAnchor)
 const monthCells = computed(() => monthGrid(pickerAnchor.value))
 const monthLabel = computed(() => monthTitle(pickerAnchor.value))
 const listEmpty = computed(() => isEmptyShoppingList(shoppingListState.items))
+const itemSections = computed(() => groupShoppingItemsByCategory(shoppingListState.items))
 const today = computed(() => todayIso())
 const pickerTitle = computed(() =>
   shoppingListState.view === 'pick-from' ? 'С какого слота' : 'До какого слота',
@@ -246,17 +248,26 @@ async function onToggle(id: string, checked: boolean) {
             В этом промежутке блюд нет.
           </p>
 
-          <ul v-else-if="shoppingListState.items.length > 0" class="shopping-list__items">
-            <li v-for="item in shoppingListState.items" :key="item.id">
-              <UiShoppingRow
-                :name="item.name"
-                :amount="item.amount"
-                :checked="item.checked"
-                :disabled="shoppingListState.loading || shoppingListState.mutating"
-                @toggle="onToggle(item.id, $event)"
-              />
-            </li>
-          </ul>
+          <div v-else-if="itemSections.length > 0" class="shopping-list__sections">
+            <section
+              v-for="section in itemSections"
+              :key="section.category"
+              class="shopping-list__section"
+            >
+              <h2 class="shopping-list__section-title">{{ section.category }}</h2>
+              <ul class="shopping-list__items">
+                <li v-for="item in section.items" :key="item.id">
+                  <UiShoppingRow
+                    :name="item.name"
+                    :amount="item.amount"
+                    :checked="item.checked"
+                    :disabled="shoppingListState.loading || shoppingListState.mutating"
+                    @toggle="onToggle(item.id, $event)"
+                  />
+                </li>
+              </ul>
+            </section>
+          </div>
         </template>
 
         <template v-else>
@@ -370,6 +381,26 @@ async function onToggle(id: string, checked: boolean) {
 .shopping-list__empty {
   font-size: var(--text-body-size);
   line-height: var(--text-body-line);
+  color: var(--editor-text-secondary);
+}
+
+.shopping-list__sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+
+.shopping-list__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.shopping-list__section-title {
+  margin: 0;
+  font-size: var(--text-meta-size);
+  font-weight: var(--text-meta-weight);
+  line-height: var(--text-meta-line);
   color: var(--editor-text-secondary);
 }
 

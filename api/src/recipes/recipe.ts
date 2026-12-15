@@ -1,7 +1,12 @@
+import { DEFAULT_INGREDIENT_CATEGORY } from '../ingredient-ai/ingredient-categories'
+
 export type Ingredient = {
   id: string
   name: string
   amount: string
+  category: string
+  nameOriginal?: string | null
+  aiRunId?: string | null
 }
 
 export type Step = {
@@ -43,7 +48,10 @@ export function createRecipe(draft: RecipeDraft, id: string): Recipe {
     description: draft.description,
     servings: draft.servings,
     minutes: draft.minutes,
-    ingredients: draft.ingredients.map((ingredient) => ({ ...ingredient })),
+    ingredients: draft.ingredients.map((ingredient) => ({
+      ...ingredient,
+      category: ingredient.category || DEFAULT_INGREDIENT_CATEGORY,
+    })),
     steps: draft.steps.map((step) => ({ ...step })),
   }
 }

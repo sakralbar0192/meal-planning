@@ -53,6 +53,7 @@ describe('aggregateIngredients', () => {
           sourceKey: 'молоко|qty:мл',
           name: 'Молоко',
           amount: '500 мл',
+          category: 'Прочее',
         },
       ],
     )
