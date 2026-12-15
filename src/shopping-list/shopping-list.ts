@@ -1,3 +1,5 @@
+import { isMealSlot, MEAL_SLOT_LABELS, MEAL_SLOTS, type MealSlot } from '../meal-plan/meal-plan.ts'
+
 export type ShoppingListItemKind = 'aggregated'
 
 export type ShoppingListItem = {
@@ -11,12 +13,24 @@ export type ShoppingListItem = {
 export type ShoppingList = {
   from: string
   to: string
+  fromSlot: MealSlot
+  toSlot: MealSlot
   items: readonly ShoppingListItem[]
+}
+
+export type ShoppingListPeriod = {
+  from: string
+  to: string
+  fromSlot: MealSlot
+  toSlot: MealSlot
 }
 
 export type ShoppingPeriodEndpoint = 'from' | 'to'
 
 export type ShoppingListView = 'list' | 'pick-from' | 'pick-to'
+
+export const DEFAULT_FROM_SLOT: MealSlot = 'breakfast'
+export const DEFAULT_TO_SLOT: MealSlot = 'late'
 
 export function formatPeriodLabel(from: string, to: string): string {
   const fromDate = parseLooseDate(from)
@@ -33,19 +47,41 @@ export function formatEndpointLabel(isoDate: string): string {
   const date = parseLooseDate(isoDate)
   if (!date) return isoDate
   return new Intl.DateTimeFormat('ru-RU', {
+    weekday: 'short',
     day: 'numeric',
     month: 'short',
-    year: 'numeric',
   }).format(date)
+}
+
+export function slotLabel(slot: MealSlot): string {
+  return MEAL_SLOT_LABELS[slot]
 }
 
 export function isEmptyShoppingList(items: readonly ShoppingListItem[]): boolean {
   return items.length === 0
 }
 
-export function clampPeriod(from: string, to: string): { from: string; to: string } {
-  if (from <= to) return { from, to }
-  return { from, to: from }
+export function comparePeriodPoint(
+  leftDate: string,
+  leftSlot: MealSlot,
+  rightDate: string,
+  rightSlot: MealSlot,
+): number {
+  if (leftDate < rightDate) return -1
+  if (leftDate > rightDate) return 1
+  return MEAL_SLOTS.indexOf(leftSlot) - MEAL_SLOTS.indexOf(rightSlot)
+}
+
+export function clampPeriod(
+  from: string,
+  to: string,
+  fromSlot: MealSlot,
+  toSlot: MealSlot,
+): ShoppingListPeriod {
+  if (comparePeriodPoint(from, fromSlot, to, toSlot) <= 0) {
+    return { from, to, fromSlot, toSlot }
+  }
+  return { from, to: from, fromSlot, toSlot: fromSlot }
 }
 
 export function isStartDateDisabled(isoDate: string, todayIso: string): boolean {
@@ -54,6 +90,20 @@ export function isStartDateDisabled(isoDate: string, todayIso: string): boolean 
 
 export function isEndDateDisabled(isoDate: string, fromIso: string): boolean {
   return isoDate < fromIso
+}
+
+export function isEndSlotDisabled(
+  isoDate: string,
+  slot: MealSlot,
+  fromIso: string,
+  fromSlot: MealSlot,
+): boolean {
+  return comparePeriodPoint(isoDate, slot, fromIso, fromSlot) < 0
+}
+
+export function parseSlotQuery(value: string | null | undefined, fallback: MealSlot): MealSlot {
+  if (typeof value === 'string' && isMealSlot(value)) return value
+  return fallback
 }
 
 function parseLooseDate(value: string): Date | null {

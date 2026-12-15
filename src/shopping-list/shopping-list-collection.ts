@@ -1,13 +1,24 @@
 import { reactive } from 'vue'
-import { formatIsoDate, weekRange } from '../meal-plan/meal-plan.ts'
-import { clampPeriod, type ShoppingListItem, type ShoppingListView } from './shopping-list.ts'
+import { formatIsoDate, type MealSlot, weekRange } from '../meal-plan/meal-plan.ts'
+import {
+  clampPeriod,
+  DEFAULT_FROM_SLOT,
+  DEFAULT_TO_SLOT,
+  parseSlotQuery,
+  type ShoppingListItem,
+  type ShoppingListView,
+} from './shopping-list.ts'
 import { getShoppingList, patchShoppingListItem } from './shopping-list-api.ts'
 
 type ShoppingListState = {
   from: string
   to: string
+  fromSlot: MealSlot
+  toSlot: MealSlot
   view: ShoppingListView
   pickerAnchor: string
+  pickerDate: string
+  pickerSlot: MealSlot
   items: ShoppingListItem[]
   loading: boolean
   mutating: boolean
@@ -19,8 +30,12 @@ const initialRange = weekRange(new Date())
 export const shoppingListState = reactive<ShoppingListState>({
   from: initialRange.from,
   to: initialRange.to,
+  fromSlot: DEFAULT_FROM_SLOT,
+  toSlot: DEFAULT_TO_SLOT,
   view: 'list',
   pickerAnchor: initialRange.from,
+  pickerDate: initialRange.from,
+  pickerSlot: DEFAULT_FROM_SLOT,
   items: [],
   loading: false,
   mutating: false,
@@ -29,11 +44,22 @@ export const shoppingListState = reactive<ShoppingListState>({
 
 let loadSequence = 0
 
-export function setShoppingPeriod(from: string, to: string): void {
-  const next = clampPeriod(from, to)
-  const changed = next.from !== shoppingListState.from || next.to !== shoppingListState.to
+export function setShoppingPeriod(
+  from: string,
+  to: string,
+  fromSlot: MealSlot = shoppingListState.fromSlot,
+  toSlot: MealSlot = shoppingListState.toSlot,
+): void {
+  const next = clampPeriod(from, to, fromSlot, toSlot)
+  const changed =
+    next.from !== shoppingListState.from ||
+    next.to !== shoppingListState.to ||
+    next.fromSlot !== shoppingListState.fromSlot ||
+    next.toSlot !== shoppingListState.toSlot
   shoppingListState.from = next.from
   shoppingListState.to = next.to
+  shoppingListState.fromSlot = next.fromSlot
+  shoppingListState.toSlot = next.toSlot
   if (changed) {
     shoppingListState.items.splice(0, shoppingListState.items.length)
     shoppingListState.error = ''
@@ -44,8 +70,12 @@ export function setShoppingView(view: ShoppingListView): void {
   shoppingListState.view = view
   if (view === 'pick-from') {
     shoppingListState.pickerAnchor = shoppingListState.from
+    shoppingListState.pickerDate = shoppingListState.from
+    shoppingListState.pickerSlot = shoppingListState.fromSlot
   } else if (view === 'pick-to') {
     shoppingListState.pickerAnchor = shoppingListState.to
+    shoppingListState.pickerDate = shoppingListState.to
+    shoppingListState.pickerSlot = shoppingListState.toSlot
   }
 }
 
@@ -53,22 +83,59 @@ export function setPickerAnchor(isoDate: string): void {
   shoppingListState.pickerAnchor = isoDate
 }
 
-export function applyPeriodFromQuery(from?: string | null, to?: string | null): void {
+export function setPickerDate(isoDate: string): void {
+  shoppingListState.pickerDate = isoDate
+  shoppingListState.pickerAnchor = isoDate
+}
+
+export function setPickerSlot(slot: MealSlot): void {
+  shoppingListState.pickerSlot = slot
+}
+
+export function applyPeriodFromQuery(
+  from?: string | null,
+  to?: string | null,
+  fromSlot?: string | null,
+  toSlot?: string | null,
+): void {
   const nextFrom = typeof from === 'string' && from !== '' ? from : shoppingListState.from
   const nextTo = typeof to === 'string' && to !== '' ? to : shoppingListState.to
-  setShoppingPeriod(nextFrom, nextTo)
+  const nextFromSlot = parseSlotQuery(fromSlot, shoppingListState.fromSlot)
+  const nextToSlot = parseSlotQuery(toSlot, shoppingListState.toSlot)
+  setShoppingPeriod(nextFrom, nextTo, nextFromSlot, nextToSlot)
+}
+
+export function commitPickerSelection(): void {
+  if (shoppingListState.view === 'pick-from') {
+    setShoppingPeriod(
+      shoppingListState.pickerDate,
+      shoppingListState.to,
+      shoppingListState.pickerSlot,
+      shoppingListState.toSlot,
+    )
+  } else if (shoppingListState.view === 'pick-to') {
+    setShoppingPeriod(
+      shoppingListState.from,
+      shoppingListState.pickerDate,
+      shoppingListState.fromSlot,
+      shoppingListState.pickerSlot,
+    )
+  }
+  shoppingListState.view = 'list'
 }
 
 export async function loadShoppingList(): Promise<void> {
   const sequence = ++loadSequence
-  const { from, to } = shoppingListState
+  const { from, to, fromSlot, toSlot } = shoppingListState
   shoppingListState.loading = true
   shoppingListState.error = ''
   try {
-    const list = await getShoppingList(from, to)
+    const list = await getShoppingList(from, to, fromSlot, toSlot)
     if (sequence !== loadSequence) return
     shoppingListState.from = list.from
     shoppingListState.to = list.to
+    shoppingListState.fromSlot = list.fromSlot
+    shoppingListState.toSlot = list.toSlot
     shoppingListState.items.splice(0, shoppingListState.items.length, ...list.items)
   } catch (error) {
     if (sequence !== loadSequence) return
@@ -93,6 +160,8 @@ export async function toggleShoppingItem(id: string, checked: boolean): Promise<
       id,
       shoppingListState.from,
       shoppingListState.to,
+      shoppingListState.fromSlot,
+      shoppingListState.toSlot,
       checked,
     )
     const nextIndex = shoppingListState.items.findIndex((item) => item.id === id)
