@@ -11,7 +11,7 @@ const props = withDefaults(
     subtitle?: string
     appName?: string
     tagline?: string
-    navActive?: 'recipes' | 'plan'
+    navActive?: 'recipes' | 'plan' | 'shopping'
     showTabBar?: boolean
   }>(),
   {

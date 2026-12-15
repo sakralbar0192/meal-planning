@@ -120,6 +120,12 @@ function onViewChange(view: 'week' | 'month') {
   setPlanView(view)
 }
 
+function goShopping() {
+  const date = parseIsoDate(mealPlanState.anchorDate) ?? new Date()
+  const range = mealPlanState.view === 'week' ? weekRange(date) : monthRange(date)
+  void router.push({ path: '/shopping', query: { from: range.from, to: range.to } })
+}
+
 function selectDay(isoDate: string) {
   setSelectedDate(isoDate)
   if (mealPlanState.view === 'month') setPlanView('week')
@@ -383,13 +389,16 @@ function onEntryDragOver(event: DragEvent, date: string): void {
 <template>
   <AppFrame title="План" nav-active="plan">
     <template #action>
-      <UiWeekNav
-        :label="periodLabel"
-        :prev-disabled="weekPrevDisabled"
-        :next-disabled="mealPlanState.loading"
-        @prev="goPrevPeriod"
-        @next="goNextPeriod"
-      />
+      <div class="meal-plan__actions">
+        <UiTextButton @click="goShopping">К списку</UiTextButton>
+        <UiWeekNav
+          :label="periodLabel"
+          :prev-disabled="weekPrevDisabled"
+          :next-disabled="mealPlanState.loading"
+          @prev="goPrevPeriod"
+          @next="goNextPeriod"
+        />
+      </div>
     </template>
     <template #extra>
       <UiViewSwitch
@@ -634,6 +643,12 @@ function onEntryDragOver(event: DragEvent, date: string): void {
   display: flex;
   flex-direction: column;
   gap: var(--space-16);
+}
+
+.meal-plan__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-12);
 }
 
 .meal-plan__status,
