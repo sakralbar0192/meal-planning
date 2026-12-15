@@ -7,8 +7,13 @@ export class ShoppingListController {
   constructor(private readonly shoppingList: ShoppingListService) {}
 
   @Get()
-  get(@Query('from') from?: string, @Query('to') to?: string): Promise<ShoppingList> {
-    return this.shoppingList.getList({ from, to })
+  get(
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+    @Query('fromSlot') fromSlot?: string,
+    @Query('toSlot') toSlot?: string,
+  ): Promise<ShoppingList> {
+    return this.shoppingList.getList({ from, to, fromSlot, toSlot })
   }
 
   @Patch('items/:id')
@@ -17,7 +22,9 @@ export class ShoppingListController {
     @Body() body: unknown,
     @Query('from') from?: string,
     @Query('to') to?: string,
+    @Query('fromSlot') fromSlot?: string,
+    @Query('toSlot') toSlot?: string,
   ): Promise<ShoppingListItem> {
-    return this.shoppingList.patchItem(id, body, { from, to })
+    return this.shoppingList.patchItem(id, body, { from, to, fromSlot, toSlot })
   }
 }
