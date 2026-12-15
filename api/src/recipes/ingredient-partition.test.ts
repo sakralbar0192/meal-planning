@@ -55,9 +55,10 @@ describe('partitionIngredientsForEnrichment', () => {
   })
 
   it('enriches everything when existing is empty', () => {
-    const slots = partitionIngredientsForEnrichment([], [
-      { id: 'n1', name: 'Соль', amount: 'по вкусу' },
-    ])
+    const slots = partitionIngredientsForEnrichment(
+      [],
+      [{ id: 'n1', name: 'Соль', amount: 'по вкусу' }],
+    )
     assert.equal(slots.length, 1)
     assert.equal(slots[0]!.kind, 'enrich')
   })

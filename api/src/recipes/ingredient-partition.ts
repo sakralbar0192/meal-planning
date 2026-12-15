@@ -8,8 +8,7 @@ export type IngredientDraftInput = {
 }
 
 export type IngredientPartitionSlot =
-  | { kind: 'kept'; ingredient: Ingredient }
-  | { kind: 'enrich'; draft: IngredientDraftInput }
+  { kind: 'kept'; ingredient: Ingredient } | { kind: 'enrich'; draft: IngredientDraftInput }
 
 export function partitionIngredientsForEnrichment(
   existing: readonly Ingredient[],
@@ -18,10 +17,7 @@ export function partitionIngredientsForEnrichment(
   const byId = new Map(existing.map((ingredient) => [ingredient.id, ingredient]))
   return draft.map((item) => {
     const previous = byId.get(item.id)
-    if (
-      previous &&
-      normalizeIngredientName(previous.name) === normalizeIngredientName(item.name)
-    ) {
+    if (previous && normalizeIngredientName(previous.name) === normalizeIngredientName(item.name)) {
       return {
         kind: 'kept' as const,
         ingredient: {

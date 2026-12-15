@@ -135,7 +135,8 @@ export class IngredientEnrichmentService {
         const category = normalizeIngredientCategory(row.category)
         const existing = existingNamesByCategory.get(category) ?? []
         if (row.action === 'reuse') {
-          const reused = findExistingName(existing, row.name) ?? findExistingName(existing, inputName)
+          const reused =
+            findExistingName(existing, row.name) ?? findExistingName(existing, inputName)
           if (reused) {
             return {
               inputName,

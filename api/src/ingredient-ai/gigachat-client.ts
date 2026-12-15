@@ -122,9 +122,7 @@ function httpsJson<T>(
         method: options.method,
         headers: {
           ...options.headers,
-          ...(options.body
-            ? { 'Content-Length': Buffer.byteLength(options.body).toString() }
-            : {}),
+          ...(options.body ? { 'Content-Length': Buffer.byteLength(options.body).toString() } : {}),
         },
         rejectUnauthorized: options.verifySsl,
       },

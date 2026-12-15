@@ -94,9 +94,7 @@ export class RecipesService {
     draftIngredients: readonly Ingredient[],
   ): Promise<ApplyEnrichmentResult> {
     const slots = partitionIngredientsForEnrichment(existingIngredients, draftIngredients)
-    const toEnrich = slots
-      .filter((slot) => slot.kind === 'enrich')
-      .map((slot) => slot.draft)
+    const toEnrich = slots.filter((slot) => slot.kind === 'enrich').map((slot) => slot.draft)
 
     if (toEnrich.length === 0) {
       return {

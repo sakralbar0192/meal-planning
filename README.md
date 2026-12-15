@@ -46,14 +46,14 @@ npm run db:down
 
 Файл `.env` в корне (или `api/.env`). API читает первый найденный из кандидатов `.env` / `../.env` и не перезаписывает уже заданные в окружении переменные.
 
-| Переменная                    | Назначение                                                                 |
-| ----------------------------- | -------------------------------------------------------------------------- |
-| `DATABASE_URL`                | Строка подключения к Postgres                                              |
-| `PORT`                        | Порт HTTP API (по умолчанию `3000`)                                        |
-| `GIGACHAT_CREDENTIALS`        | Basic-credentials GigaChat (как в `projects/agents`); без них — fallback   |
-| `GIGACHAT_SCOPE`              | Scope OAuth, по умолчанию `GIGACHAT_API_PERS`                              |
-| `GIGACHAT_MODEL`              | Модель, по умолчанию `GigaChat-2`                                          |
-| `GIGACHAT_VERIFY_SSL_CERTS`   | `true`/`false`, проверка SSL (как в agents; по умолчанию `false`)          |
+| Переменная                  | Назначение                                                               |
+| --------------------------- | ------------------------------------------------------------------------ |
+| `DATABASE_URL`              | Строка подключения к Postgres                                            |
+| `PORT`                      | Порт HTTP API (по умолчанию `3000`)                                      |
+| `GIGACHAT_CREDENTIALS`      | Basic-credentials GigaChat (как в `projects/agents`); без них — fallback |
+| `GIGACHAT_SCOPE`            | Scope OAuth, по умолчанию `GIGACHAT_API_PERS`                            |
+| `GIGACHAT_MODEL`            | Модель, по умолчанию `GigaChat-2`                                        |
+| `GIGACHAT_VERIFY_SSL_CERTS` | `true`/`false`, проверка SSL (как в agents; по умолчанию `false`)        |
 
 `.env` в git не попадает; ориентир — `.env.example`.
 
