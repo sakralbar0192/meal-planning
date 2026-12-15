@@ -1,4 +1,4 @@
-import type { ShoppingList } from './shopping-list'
+import type { ShoppingListPeriod } from './shopping-list'
 
 export type ShoppingListOverlay = {
   sourceKey: string
@@ -8,20 +8,18 @@ export type ShoppingListOverlay = {
 export type PlanIngredientRow = {
   name: string
   amount: string
+  category: string
 }
 
 export const SHOPPING_LIST_STORE = Symbol('SHOPPING_LIST_STORE')
 
 export interface ShoppingListStore {
-  listPlanIngredients(from: string, to: string): Promise<PlanIngredientRow[]>
-  listOverlays(from: string, to: string): Promise<ShoppingListOverlay[]>
+  listPlanIngredients(period: ShoppingListPeriod): Promise<PlanIngredientRow[]>
+  listOverlays(period: ShoppingListPeriod): Promise<ShoppingListOverlay[]>
   upsertOverlay(
-    from: string,
-    to: string,
+    period: ShoppingListPeriod,
     sourceKey: string,
     checked: boolean,
   ): Promise<ShoppingListOverlay>
-  findOverlay(from: string, to: string, sourceKey: string): Promise<ShoppingListOverlay | null>
+  findOverlay(period: ShoppingListPeriod, sourceKey: string): Promise<ShoppingListOverlay | null>
 }
-
-export type { ShoppingList }

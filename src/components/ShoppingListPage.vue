@@ -5,24 +5,32 @@ import AppFrame from '../layout/AppFrame.vue'
 import {
   formatIsoDate,
   isPastDate,
+  MEAL_SLOT_LABELS,
+  MEAL_SLOTS,
   monthGrid,
   monthTitle,
   parseIsoDate,
   shiftMonth,
+  type MealSlot,
   WEEKDAY_LABELS,
 } from '../meal-plan/meal-plan.ts'
 import {
   formatEndpointLabel,
   formatPeriodLabel,
+  groupShoppingItemsByCategory,
   isEmptyShoppingList,
   isEndDateDisabled,
+  isEndSlotDisabled,
   isStartDateDisabled,
+  slotLabel,
 } from '../shopping-list/shopping-list.ts'
 import {
   applyPeriodFromQuery,
+  commitPickerSelection,
   loadShoppingList,
   setPickerAnchor,
-  setShoppingPeriod,
+  setPickerDate,
+  setPickerSlot,
   setShoppingView,
   shoppingListState,
   todayIso,
@@ -31,6 +39,7 @@ import {
 import UiButton from './ui/UiButton.vue'
 import UiRangeEndpoint from './ui/UiRangeEndpoint.vue'
 import UiShoppingRow from './ui/UiShoppingRow.vue'
+import UiSlotChip from './ui/UiSlotChip.vue'
 import UiTextButton from './ui/UiTextButton.vue'
 import UiWeekNav from './ui/UiWeekNav.vue'
 
@@ -42,9 +51,10 @@ const pickerAnchor = computed(() => parseIsoDate(shoppingListState.pickerAnchor)
 const monthCells = computed(() => monthGrid(pickerAnchor.value))
 const monthLabel = computed(() => monthTitle(pickerAnchor.value))
 const listEmpty = computed(() => isEmptyShoppingList(shoppingListState.items))
+const itemSections = computed(() => groupShoppingItemsByCategory(shoppingListState.items))
 const today = computed(() => todayIso())
 const pickerTitle = computed(() =>
-  shoppingListState.view === 'pick-from' ? 'Начало периода' : 'Конец периода',
+  shoppingListState.view === 'pick-from' ? 'С какого слота' : 'До какого слота',
 )
 
 const monthPrevDisabled = computed(() => {
@@ -62,12 +72,27 @@ onMounted(() => {
 })
 
 watch(
-  () => `${String(route.query.from ?? '')}:${String(route.query.to ?? '')}`,
+  () =>
+    [
+      String(route.query.from ?? ''),
+      String(route.query.to ?? ''),
+      String(route.query.fromSlot ?? ''),
+      String(route.query.toSlot ?? ''),
+    ].join(':'),
   (key, previous) => {
     if (key === previous) return
     const from = typeof route.query.from === 'string' ? route.query.from : ''
     const to = typeof route.query.to === 'string' ? route.query.to : ''
-    if (from === shoppingListState.from && to === shoppingListState.to) return
+    const fromSlot = typeof route.query.fromSlot === 'string' ? route.query.fromSlot : ''
+    const toSlot = typeof route.query.toSlot === 'string' ? route.query.toSlot : ''
+    if (
+      from === shoppingListState.from &&
+      to === shoppingListState.to &&
+      fromSlot === shoppingListState.fromSlot &&
+      toSlot === shoppingListState.toSlot
+    ) {
+      return
+    }
     syncFromRoute()
     void loadShoppingList().catch(() => undefined)
   },
@@ -75,19 +100,31 @@ watch(
 
 async function reloadAndSyncQuery() {
   await loadShoppingList().catch(() => undefined)
-  if (route.query.from === shoppingListState.from && route.query.to === shoppingListState.to) {
+  if (
+    route.query.from === shoppingListState.from &&
+    route.query.to === shoppingListState.to &&
+    route.query.fromSlot === shoppingListState.fromSlot &&
+    route.query.toSlot === shoppingListState.toSlot
+  ) {
     return
   }
   await router.replace({
     path: '/shopping',
-    query: { from: shoppingListState.from, to: shoppingListState.to },
+    query: {
+      from: shoppingListState.from,
+      to: shoppingListState.to,
+      fromSlot: shoppingListState.fromSlot,
+      toSlot: shoppingListState.toSlot,
+    },
   })
 }
 
 function syncFromRoute() {
   const from = typeof route.query.from === 'string' ? route.query.from : null
   const to = typeof route.query.to === 'string' ? route.query.to : null
-  applyPeriodFromQuery(from, to)
+  const fromSlot = typeof route.query.fromSlot === 'string' ? route.query.fromSlot : null
+  const toSlot = typeof route.query.toSlot === 'string' ? route.query.toSlot : null
+  applyPeriodFromQuery(from, to, fromSlot, toSlot)
 }
 
 function openFromPicker() {
@@ -120,19 +157,44 @@ function cellDisabled(isoDate: string, inMonth: boolean): boolean {
 }
 
 function cellSelected(isoDate: string): boolean {
-  if (shoppingListState.view === 'pick-from') return isoDate === shoppingListState.from
-  return isoDate === shoppingListState.to
+  return isoDate === shoppingListState.pickerDate
 }
 
 function selectPickerDate(isoDate: string, inMonth: boolean) {
   if (cellDisabled(isoDate, inMonth)) return
-  if (shoppingListState.view === 'pick-from') {
-    setShoppingPeriod(isoDate, shoppingListState.to)
-  } else if (shoppingListState.view === 'pick-to') {
-    setShoppingPeriod(shoppingListState.from, isoDate)
+  setPickerDate(isoDate)
+  if (shoppingListState.view === 'pick-to') {
+    if (
+      isEndSlotDisabled(
+        isoDate,
+        shoppingListState.pickerSlot,
+        shoppingListState.from,
+        shoppingListState.fromSlot,
+      )
+    ) {
+      setPickerSlot(shoppingListState.fromSlot)
+    }
   }
-  setShoppingView('list')
-  void reloadAndSyncQuery()
+}
+
+function slotChipDisabled(slot: MealSlot): boolean {
+  if (shoppingListState.view !== 'pick-to') return false
+  return isEndSlotDisabled(
+    shoppingListState.pickerDate,
+    slot,
+    shoppingListState.from,
+    shoppingListState.fromSlot,
+  )
+}
+
+function selectSlot(slot: MealSlot) {
+  if (slotChipDisabled(slot)) return
+  setPickerSlot(slot)
+}
+
+async function confirmPicker() {
+  commitPickerSelection()
+  await reloadAndSyncQuery()
 }
 
 async function onToggle(id: string, checked: boolean) {
@@ -145,7 +207,7 @@ async function onToggle(id: string, checked: boolean) {
 </script>
 
 <template>
-  <AppFrame title="Список" nav-active="shopping">
+  <AppFrame title="Покупки" nav-active="shopping">
     <template #action>
       <span class="shopping-list__period-chip">{{ periodLabel }}</span>
     </template>
@@ -156,12 +218,14 @@ async function onToggle(id: string, checked: boolean) {
             <UiRangeEndpoint
               label="С"
               :date-label="formatEndpointLabel(shoppingListState.from)"
+              :slot-label="slotLabel(shoppingListState.fromSlot)"
               :disabled="shoppingListState.loading"
               @click="openFromPicker"
             />
             <UiRangeEndpoint
               label="До"
               :date-label="formatEndpointLabel(shoppingListState.to)"
+              :slot-label="slotLabel(shoppingListState.toSlot)"
               :disabled="shoppingListState.loading"
               @click="openToPicker"
             />
@@ -177,34 +241,39 @@ async function onToggle(id: string, checked: boolean) {
             {{ shoppingListState.error }}
           </p>
 
-          <div
+          <p
             v-if="listEmpty && !shoppingListState.loading && !shoppingListState.error"
             class="shopping-list__empty"
           >
-            <p class="shopping-list__empty-title">Пока нечего покупать</p>
-            <p class="shopping-list__empty-body">
-              В выбранном периоде нет блюд в плане. Добавьте рецепты в план или измените даты.
-            </p>
-            <UiButton variant="Primary" @click="router.push('/plan')">К плану</UiButton>
-          </div>
+            В этом промежутке блюд нет.
+          </p>
 
-          <ul v-else-if="shoppingListState.items.length > 0" class="shopping-list__items">
-            <li v-for="item in shoppingListState.items" :key="item.id">
-              <UiShoppingRow
-                :name="item.name"
-                :amount="item.amount"
-                :checked="item.checked"
-                :disabled="shoppingListState.loading || shoppingListState.mutating"
-                @toggle="onToggle(item.id, $event)"
-              />
-            </li>
-          </ul>
+          <div v-else-if="itemSections.length > 0" class="shopping-list__sections">
+            <section
+              v-for="section in itemSections"
+              :key="section.category"
+              class="shopping-list__section"
+            >
+              <h2 class="shopping-list__section-title">{{ section.category }}</h2>
+              <ul class="shopping-list__items">
+                <li v-for="item in section.items" :key="item.id">
+                  <UiShoppingRow
+                    :name="item.name"
+                    :amount="item.amount"
+                    :checked="item.checked"
+                    :disabled="shoppingListState.loading || shoppingListState.mutating"
+                    @toggle="onToggle(item.id, $event)"
+                  />
+                </li>
+              </ul>
+            </section>
+          </div>
         </template>
 
         <template v-else>
           <div class="shopping-list__picker">
             <div class="shopping-list__picker-head">
-              <UiTextButton @click="closePicker">Назад</UiTextButton>
+              <UiTextButton @click="closePicker">‹ Покупки</UiTextButton>
               <h2 class="shopping-list__picker-title">{{ pickerTitle }}</h2>
             </div>
             <UiWeekNav
@@ -240,6 +309,24 @@ async function onToggle(id: string, checked: boolean) {
                 <span>{{ cell.day }}</span>
               </button>
             </div>
+
+            <div class="shopping-list__slots">
+              <p class="shopping-list__slots-label">Слот</p>
+              <div class="shopping-list__slot-chips">
+                <UiSlotChip
+                  v-for="slot in MEAL_SLOTS"
+                  :key="slot"
+                  :label="MEAL_SLOT_LABELS[slot]"
+                  :selected="shoppingListState.pickerSlot === slot"
+                  :disabled="slotChipDisabled(slot)"
+                  @select="selectSlot(slot)"
+                />
+              </div>
+            </div>
+
+            <div class="shopping-list__picker-footer">
+              <UiButton variant="Primary" @click="confirmPicker">Готово</UiButton>
+            </div>
           </div>
         </template>
       </div>
@@ -265,14 +352,20 @@ async function onToggle(id: string, checked: boolean) {
 
 .shopping-list__range {
   display: flex;
+  flex-direction: column;
   gap: var(--space-8);
+}
+
+.shopping-list--tablet .shopping-list__range,
+.shopping-list--desktop .shopping-list__range {
+  flex-direction: row;
 }
 
 .shopping-list__status,
 .shopping-list__error,
-.shopping-list__empty-title,
-.shopping-list__empty-body,
-.shopping-list__picker-title {
+.shopping-list__empty,
+.shopping-list__picker-title,
+.shopping-list__slots-label {
   margin: 0;
 }
 
@@ -286,24 +379,28 @@ async function onToggle(id: string, checked: boolean) {
 }
 
 .shopping-list__empty {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-12);
-  padding: var(--space-24);
-  border: var(--stroke-1) solid var(--editor-border-subtle);
-  border-radius: var(--radius-16);
-  background: var(--editor-bg-surface);
-}
-
-.shopping-list__empty-title {
-  font-size: var(--text-title-size);
-  font-weight: var(--text-title-weight);
-  color: var(--editor-text-primary);
-}
-
-.shopping-list__empty-body {
   font-size: var(--text-body-size);
   line-height: var(--text-body-line);
+  color: var(--editor-text-secondary);
+}
+
+.shopping-list__sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+
+.shopping-list__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.shopping-list__section-title {
+  margin: 0;
+  font-size: var(--text-meta-size);
+  font-weight: var(--text-meta-weight);
+  line-height: var(--text-meta-line);
   color: var(--editor-text-secondary);
 }
 
@@ -318,14 +415,16 @@ async function onToggle(id: string, checked: boolean) {
 
 .shopping-list__picker {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: var(--space-16);
 }
 
 .shopping-list__picker-head {
   display: flex;
-  align-items: center;
-  gap: var(--space-12);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-8);
 }
 
 .shopping-list__picker-title {
@@ -382,5 +481,33 @@ async function onToggle(id: string, checked: boolean) {
 
 .shopping-list__month-cell:disabled {
   cursor: default;
+}
+
+.shopping-list__slots {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.shopping-list__slots-label {
+  font-size: var(--text-meta-size);
+  font-weight: var(--text-meta-weight);
+  color: var(--editor-text-secondary);
+}
+
+.shopping-list__slot-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.shopping-list__picker-footer {
+  margin-top: auto;
+  display: flex;
+  justify-content: stretch;
+}
+
+.shopping-list__picker-footer :deep(.ui-button) {
+  width: 100%;
 }
 </style>

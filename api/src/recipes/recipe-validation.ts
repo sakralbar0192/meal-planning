@@ -1,4 +1,5 @@
 import { badRequest } from '../common/api-error'
+import { DEFAULT_INGREDIENT_CATEGORY } from '../ingredient-ai/ingredient-categories'
 import type { Ingredient, RecipeDraft, Step } from './recipe'
 
 const MIN_SERVINGS = 1
@@ -89,7 +90,8 @@ function parseIngredient(value: unknown, index: number): Ingredient {
   const name = requireString(value.name, 'Введите ингредиент')
   const amount = requireString(value.amount, 'Укажите количество')
   const id = optionalId(value.id)
-  return { id, name, amount }
+  // category / ai metadata задаёт сервер при enrichment; клиентское значение игнорируем
+  return { id, name, amount, category: DEFAULT_INGREDIENT_CATEGORY }
 }
 
 function requireSteps(value: unknown): Step[] {

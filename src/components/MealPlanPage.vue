@@ -123,7 +123,15 @@ function onViewChange(view: 'week' | 'month') {
 function goShopping() {
   const date = parseIsoDate(mealPlanState.anchorDate) ?? new Date()
   const range = mealPlanState.view === 'week' ? weekRange(date) : monthRange(date)
-  void router.push({ path: '/shopping', query: { from: range.from, to: range.to } })
+  void router.push({
+    path: '/shopping',
+    query: {
+      from: range.from,
+      to: range.to,
+      fromSlot: 'breakfast',
+      toSlot: 'late',
+    },
+  })
 }
 
 function selectDay(isoDate: string) {
@@ -390,7 +398,7 @@ function onEntryDragOver(event: DragEvent, date: string): void {
   <AppFrame title="План" nav-active="plan">
     <template #action>
       <div class="meal-plan__actions">
-        <UiTextButton @click="goShopping">К списку</UiTextButton>
+        <UiTextButton @click="goShopping">К покупкам</UiTextButton>
         <UiWeekNav
           :label="periodLabel"
           :prev-disabled="weekPrevDisabled"

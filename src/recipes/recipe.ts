@@ -2,6 +2,7 @@ export type Ingredient = {
   id: string
   name: string
   amount: string
+  category?: string
 }
 
 export type Step = {

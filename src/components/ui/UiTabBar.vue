@@ -30,7 +30,7 @@ withDefaults(
       :class="{ 'ui-tab-bar__item--active': active === 'shopping' }"
       to="/shopping"
     >
-      Список
+      Покупки
     </router-link>
   </nav>
 </template>

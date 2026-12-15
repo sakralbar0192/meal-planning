@@ -27,7 +27,9 @@ describe('parseRecipeDraft', () => {
     )
     assert.equal(draft.title, 'Паста')
     assert.equal(draft.description, 'Соус')
-    assert.deepEqual(draft.ingredients, [{ id: 'i1', name: 'Соль', amount: 'по вкусу' }])
+    assert.deepEqual(draft.ingredients, [
+      { id: 'i1', name: 'Соль', amount: 'по вкусу', category: 'Прочее' },
+    ])
     assert.deepEqual(draft.steps, [{ id: 's1', text: 'Сварить' }])
   })
 

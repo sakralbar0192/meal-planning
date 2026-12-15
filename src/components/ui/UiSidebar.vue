@@ -39,7 +39,7 @@ withDefaults(
         :class="{ 'ui-sidebar__link--active': active === 'shopping' }"
         to="/shopping"
       >
-        Список
+        Покупки
       </router-link>
     </nav>
   </aside>

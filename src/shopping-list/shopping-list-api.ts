@@ -1,3 +1,4 @@
+import type { MealSlot } from '../meal-plan/meal-plan.ts'
 import type { ShoppingList, ShoppingListItem } from './shopping-list.ts'
 
 export class ShoppingListApiError extends Error {
@@ -14,8 +15,13 @@ export class ShoppingListApiError extends Error {
 
 const NETWORK_ERROR = 'Не удалось связаться с сервером. Попробуйте ещё раз.'
 
-export function getShoppingList(from: string, to: string): Promise<ShoppingList> {
-  const search = new URLSearchParams({ from, to })
+export function getShoppingList(
+  from: string,
+  to: string,
+  fromSlot: MealSlot,
+  toSlot: MealSlot,
+): Promise<ShoppingList> {
+  const search = new URLSearchParams({ from, to, fromSlot, toSlot })
   return requestJson<ShoppingList>(`/shopping-list?${search.toString()}`)
 }
 
@@ -23,9 +29,11 @@ export function patchShoppingListItem(
   id: string,
   from: string,
   to: string,
+  fromSlot: MealSlot,
+  toSlot: MealSlot,
   checked: boolean,
 ): Promise<ShoppingListItem> {
-  const search = new URLSearchParams({ from, to })
+  const search = new URLSearchParams({ from, to, fromSlot, toSlot })
   return requestJson<ShoppingListItem>(
     `/shopping-list/items/${encodeURIComponent(id)}?${search.toString()}`,
     {
