@@ -1,0 +1,71 @@
+<script setup lang="ts">
+withDefaults(
+  defineProps<{
+    label: string
+    dateLabel: string
+    active?: boolean
+    disabled?: boolean
+  }>(),
+  {
+    active: false,
+    disabled: false,
+  },
+)
+
+const emit = defineEmits<{
+  click: []
+}>()
+</script>
+
+<template>
+  <button
+    class="ui-range-endpoint"
+    :class="{ 'ui-range-endpoint--active': active }"
+    type="button"
+    :disabled="disabled"
+    @click="emit('click')"
+  >
+    <span class="ui-range-endpoint__label">{{ label }}</span>
+    <span class="ui-range-endpoint__date">{{ dateLabel }}</span>
+  </button>
+</template>
+
+<style scoped>
+.ui-range-endpoint {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-12) var(--space-16);
+  border: var(--stroke-1) solid var(--editor-border-subtle);
+  border-radius: var(--radius-12);
+  background: var(--editor-bg-surface);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ui-range-endpoint--active {
+  border-color: var(--editor-text-accent);
+  background: var(--editor-bg-accent-soft);
+}
+
+.ui-range-endpoint__label {
+  font-size: var(--text-meta-size);
+  font-weight: var(--text-meta-weight);
+  line-height: var(--text-meta-line);
+  color: var(--editor-text-secondary);
+}
+
+.ui-range-endpoint__date {
+  font-size: var(--text-body-size);
+  font-weight: var(--text-title-weight);
+  line-height: var(--text-body-line);
+  color: var(--editor-text-primary);
+}
+
+.ui-range-endpoint:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+</style>

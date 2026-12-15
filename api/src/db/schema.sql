@@ -35,3 +35,26 @@ CREATE TABLE IF NOT EXISTS meal_plan_entries (
 );
 
 CREATE INDEX IF NOT EXISTS meal_plan_entries_date_idx ON meal_plan_entries (date);
+
+CREATE TABLE IF NOT EXISTS shopping_list_overlays (
+  from_date DATE NOT NULL,
+  to_date DATE NOT NULL,
+  source_key TEXT NOT NULL,
+  checked BOOLEAN NOT NULL DEFAULT FALSE,
+  hidden BOOLEAN NOT NULL DEFAULT FALSE,
+  PRIMARY KEY (from_date, to_date, source_key)
+);
+
+CREATE TABLE IF NOT EXISTS shopping_list_manual_items (
+  id TEXT PRIMARY KEY,
+  from_date DATE NOT NULL,
+  to_date DATE NOT NULL,
+  name TEXT NOT NULL,
+  amount TEXT NOT NULL,
+  checked BOOLEAN NOT NULL DEFAULT FALSE,
+  position INTEGER NOT NULL,
+  UNIQUE (from_date, to_date, position)
+);
+
+CREATE INDEX IF NOT EXISTS shopping_list_manual_items_range_idx
+  ON shopping_list_manual_items (from_date, to_date);
