@@ -29,10 +29,8 @@ const emit = defineEmits<{
         @change="emit('toggle', ($event.target as HTMLInputElement).checked)"
       />
       <span class="ui-shopping-row__box" aria-hidden="true" />
-      <span class="ui-shopping-row__text">
-        <span class="ui-shopping-row__name">{{ name }}</span>
-        <span v-if="amount" class="ui-shopping-row__amount">{{ amount }}</span>
-      </span>
+      <span class="ui-shopping-row__name">{{ name }}</span>
+      <span v-if="amount" class="ui-shopping-row__amount">{{ amount }}</span>
     </label>
   </div>
 </template>
@@ -42,7 +40,7 @@ const emit = defineEmits<{
   display: flex;
   align-items: center;
   gap: var(--space-8);
-  padding: var(--space-12) var(--space-16);
+  padding: var(--space-12);
   border: var(--stroke-1) solid var(--editor-border-subtle);
   border-radius: var(--radius-12);
   background: var(--editor-bg-surface);
@@ -51,7 +49,7 @@ const emit = defineEmits<{
 .ui-shopping-row__check {
   display: flex;
   flex: 1;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-12);
   min-width: 0;
   cursor: pointer;
@@ -67,14 +65,13 @@ const emit = defineEmits<{
   flex: 0 0 auto;
   width: 20px;
   height: 20px;
-  margin-top: 2px;
-  border: var(--stroke-2) solid var(--editor-border-strong);
+  border: var(--stroke-1) solid var(--editor-border-strong);
   border-radius: var(--radius-4);
-  background: var(--editor-bg-canvas);
+  background: var(--editor-bg-surface);
 }
 
 .ui-shopping-row__input:checked + .ui-shopping-row__box {
-  border-color: var(--editor-text-accent);
+  border-color: transparent;
   background: var(--editor-bg-accent);
 }
 
@@ -84,25 +81,15 @@ const emit = defineEmits<{
   width: 10px;
   height: 6px;
   margin: 4px auto 0;
-  border-left: var(--stroke-2) solid var(--editor-text-on-accent, #fff);
-  border-bottom: var(--stroke-2) solid var(--editor-text-on-accent, #fff);
+  border-left: var(--stroke-2) solid var(--editor-text-inverse, #fff);
+  border-bottom: var(--stroke-2) solid var(--editor-text-inverse, #fff);
   transform: rotate(-45deg);
 }
 
-.ui-shopping-row__text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--space-4);
-  min-width: 0;
-}
-
-.ui-shopping-row__name,
-.ui-shopping-row__amount {
-  margin: 0;
-}
-
 .ui-shopping-row__name {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
   font-size: var(--text-body-size);
   font-weight: var(--text-body-weight);
   line-height: var(--text-body-line);
@@ -110,10 +97,14 @@ const emit = defineEmits<{
 }
 
 .ui-shopping-row__amount {
+  flex: 0 0 auto;
+  min-width: 40px;
+  margin: 0;
   font-size: var(--text-meta-size);
   font-weight: var(--text-meta-weight);
   line-height: var(--text-meta-line);
   color: var(--editor-text-secondary);
+  text-align: right;
 }
 
 .ui-shopping-row--checked .ui-shopping-row__name,
