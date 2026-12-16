@@ -48,8 +48,20 @@ const emit = defineEmits<{
   cursor: pointer;
 }
 
+.ui-range-endpoint:hover:not(:disabled) {
+  border-color: var(--editor-border-strong);
+  background: var(--editor-bg-surface-hover);
+}
+
+.ui-range-endpoint:focus-visible {
+  border-color: var(--editor-border-strong);
+  border-width: var(--stroke-2);
+  padding: calc(var(--space-16) - 1px);
+  outline: none;
+}
+
 .ui-range-endpoint--active {
-  border-color: var(--editor-text-accent);
+  border-color: var(--editor-border-strong);
   background: var(--editor-bg-accent-soft);
 }
 

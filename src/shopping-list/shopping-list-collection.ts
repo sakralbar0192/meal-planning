@@ -21,7 +21,7 @@ type ShoppingListState = {
   pickerSlot: MealSlot
   items: ShoppingListItem[]
   loading: boolean
-  mutating: boolean
+  mutatingIds: Set<string>
   error: string
 }
 
@@ -38,7 +38,7 @@ export const shoppingListState = reactive<ShoppingListState>({
   pickerSlot: DEFAULT_FROM_SLOT,
   items: [],
   loading: false,
-  mutating: false,
+  mutatingIds: new Set(),
   error: '',
 })
 
@@ -147,8 +147,8 @@ export async function loadShoppingList(): Promise<void> {
 }
 
 export async function toggleShoppingItem(id: string, checked: boolean): Promise<void> {
-  if (shoppingListState.loading) return
-  shoppingListState.mutating = true
+  if (shoppingListState.loading || shoppingListState.mutatingIds.has(id)) return
+  shoppingListState.mutatingIds.add(id)
   shoppingListState.error = ''
   const index = shoppingListState.items.findIndex((item) => item.id === id)
   const previous = index === -1 ? null : { ...shoppingListState.items[index]! }
@@ -174,7 +174,7 @@ export async function toggleShoppingItem(id: string, checked: boolean): Promise<
     shoppingListState.error = errorMessage(error)
     throw error
   } finally {
-    shoppingListState.mutating = false
+    shoppingListState.mutatingIds.delete(id)
   }
 }
 
