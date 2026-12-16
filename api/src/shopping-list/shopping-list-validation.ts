@@ -44,8 +44,10 @@ export function comparePeriodPoint(
   rightDate: string,
   rightSlot: MealSlot,
 ): number {
-  if (leftDate < rightDate) return -1
-  if (leftDate > rightDate) return 1
+  const left = normalizePeriodDate(leftDate)
+  const right = normalizePeriodDate(rightDate)
+  if (left < right) return -1
+  if (left > right) return 1
   return slotIndex(leftSlot) - slotIndex(rightSlot)
 }
 
@@ -58,6 +60,20 @@ export function isEntryInShoppingPeriod(
     comparePeriodPoint(date, slot, period.from, period.fromSlot) >= 0 &&
     comparePeriodPoint(date, slot, period.to, period.toSlot) <= 0
   )
+}
+
+/** pg DATE / JS Date must not leak into string compares — they skip the day axis. */
+export function normalizePeriodDate(value: string | Date): string {
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return ''
+    const year = value.getUTCFullYear()
+    const month = String(value.getUTCMonth() + 1).padStart(2, '0')
+    const day = String(value.getUTCDate()).padStart(2, '0')
+    return `${year}-${month}-${day}`
+  }
+  const trimmed = value.trim()
+  const match = /^(\d{4}-\d{2}-\d{2})/.exec(trimmed)
+  return match?.[1] ?? trimmed
 }
 
 function parseSlotParam(value: unknown, label: string): MealSlot {

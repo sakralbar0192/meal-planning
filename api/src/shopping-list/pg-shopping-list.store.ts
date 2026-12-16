@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common'
 import { Database } from '../db/database'
 import { DEFAULT_INGREDIENT_CATEGORY } from '../ingredient-ai/ingredient-categories'
-import { isMealSlot } from '../meal-plan/meal-plan'
+import { isMealSlot, MEAL_SLOTS } from '../meal-plan/meal-plan'
 import type { ShoppingListPeriod } from './shopping-list'
 import { isEntryInShoppingPeriod } from './shopping-list-validation'
 import type {
@@ -9,6 +9,8 @@ import type {
   ShoppingListOverlay,
   ShoppingListStore,
 } from './shopping-list-store'
+
+const SLOT_ORDER_SQL = `ARRAY[${MEAL_SLOTS.map((slot) => `'${slot}'`).join(', ')}]::text[]`
 
 type OverlayRow = {
   source_key: string
@@ -33,13 +35,23 @@ export class PgShoppingListStore implements ShoppingListStore {
        FROM meal_plan_entries e
        JOIN recipe_ingredients ri ON ri.recipe_id = e.recipe_id
        WHERE e.date >= $1::date AND e.date <= $2::date
+         AND (
+           e.date > $1::date
+           OR array_position(${SLOT_ORDER_SQL}, e.slot)
+             >= array_position(${SLOT_ORDER_SQL}, $3::text)
+         )
+         AND (
+           e.date < $2::date
+           OR array_position(${SLOT_ORDER_SQL}, e.slot)
+             <= array_position(${SLOT_ORDER_SQL}, $4::text)
+         )
        ORDER BY ri.name ASC, ri.position ASC`,
-      [period.from, period.to],
+      [period.from, period.to, period.fromSlot, period.toSlot],
     )
     return result.rows
       .filter((row) => {
         if (!isMealSlot(row.slot)) return false
-        return isEntryInShoppingPeriod(row.date, row.slot, period)
+        return isEntryInShoppingPeriod(String(row.date), row.slot, period)
       })
       .map((row) => ({
         name: row.name,
@@ -93,10 +105,10 @@ export class PgShoppingListStore implements ShoppingListStore {
   ): Promise<ShoppingListOverlay> {
     await this.database.pool.query(
       `INSERT INTO shopping_list_overlays
-         (from_date, to_date, from_slot, to_slot, source_key, checked, hidden)
-       VALUES ($1::date, $2::date, $3, $4, $5, $6, FALSE)
+         (from_date, to_date, from_slot, to_slot, source_key, checked)
+       VALUES ($1::date, $2::date, $3, $4, $5, $6)
        ON CONFLICT (from_date, to_date, from_slot, to_slot, source_key)
-       DO UPDATE SET checked = EXCLUDED.checked, hidden = FALSE`,
+       DO UPDATE SET checked = EXCLUDED.checked`,
       [period.from, period.to, period.fromSlot, period.toSlot, sourceKey, checked],
     )
     return { sourceKey, checked }
