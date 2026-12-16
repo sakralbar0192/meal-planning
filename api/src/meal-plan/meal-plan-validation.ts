@@ -1,8 +1,8 @@
 import { badRequest } from '../common/api-error'
 import {
   isMealSlot,
-  type MealPlanEntryDraft,
   type MealPlanMoveDraft,
+  type MealPlanRecipeEntryDraft,
   type MealSlot,
 } from './meal-plan'
 
@@ -28,7 +28,7 @@ export function parseRangeQuery(raw: { from?: string; to?: string }): { from: st
   return { from, to }
 }
 
-export function parseMealPlanDraft(body: unknown, today = new Date()): MealPlanEntryDraft {
+export function parseMealPlanDraft(body: unknown, today = new Date()): MealPlanRecipeEntryDraft {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) {
     throw badRequest('Тело запроса должно быть объектом')
   }
