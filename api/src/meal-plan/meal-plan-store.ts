@@ -9,4 +9,5 @@ export type MealPlanStore = {
   move(id: string, draft: MealPlanMoveDraft): Promise<MealPlanEntry | null>
   remove(id: string): Promise<boolean>
   recipeExists(recipeId: string): Promise<boolean>
+  productExists(productId: string): Promise<boolean>
 }

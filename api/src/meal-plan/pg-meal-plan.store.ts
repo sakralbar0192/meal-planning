@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common'
 import type { PoolClient } from 'pg'
 import { Database } from '../db/database'
+import { buildInsertColumns, mapEntryRow, type MealPlanEntryRow } from './meal-plan-entry-map'
 import {
-  isMealSlot,
+  isProductEntryDraft,
   type MealPlanEntry,
   type MealPlanEntryDraft,
   type MealPlanMoveDraft,
@@ -10,36 +11,36 @@ import {
 } from './meal-plan'
 import type { MealPlanStore } from './meal-plan-store'
 
-type EntryRow = {
-  id: string
-  date: string
-  slot: string
-  position: number
-  recipe_id: string
-  title: string
-  minutes: number
-}
-
 type SlotRow = {
   id: string
   position: number
 }
+
+const ENTRY_SELECT = `SELECT e.id,
+              to_char(e.date, 'YYYY-MM-DD') AS date,
+              e.slot,
+              e.position,
+              e.kind,
+              e.role,
+              e.recipe_id,
+              r.title AS recipe_title,
+              r.minutes AS recipe_minutes,
+              e.product_id,
+              p.name AS product_name,
+              p.default_unit AS product_default_unit,
+              e.quantity,
+              e.unit
+       FROM meal_plan_entries e
+       LEFT JOIN recipes r ON r.id = e.recipe_id
+       LEFT JOIN products p ON p.id = e.product_id`
 
 @Injectable()
 export class PgMealPlanStore implements MealPlanStore {
   constructor(private readonly database: Database) {}
 
   async listByRange(from: string, to: string): Promise<MealPlanEntry[]> {
-    const result = await this.database.pool.query<EntryRow>(
-      `SELECT e.id,
-              to_char(e.date, 'YYYY-MM-DD') AS date,
-              e.slot,
-              e.position,
-              e.recipe_id,
-              r.title,
-              r.minutes
-       FROM meal_plan_entries e
-       JOIN recipes r ON r.id = e.recipe_id
+    const result = await this.database.pool.query<MealPlanEntryRow>(
+      `${ENTRY_SELECT}
        WHERE e.date >= $1::date AND e.date <= $2::date
        ORDER BY e.date ASC,
                 CASE e.slot
@@ -54,28 +55,29 @@ export class PgMealPlanStore implements MealPlanStore {
                 e.position ASC`,
       [from, to],
     )
-    return result.rows.map((row) => this.toEntry(row))
+    return result.rows.map((row) => mapEntryRow(row))
   }
 
   async findById(id: string): Promise<MealPlanEntry | null> {
-    const result = await this.database.pool.query<EntryRow>(
-      `SELECT e.id,
-              to_char(e.date, 'YYYY-MM-DD') AS date,
-              e.slot,
-              e.position,
-              e.recipe_id,
-              r.title,
-              r.minutes
-       FROM meal_plan_entries e
-       JOIN recipes r ON r.id = e.recipe_id
+    const result = await this.database.pool.query<MealPlanEntryRow>(
+      `${ENTRY_SELECT}
        WHERE e.id = $1`,
       [id],
     )
     const row = result.rows[0]
-    return row ? this.toEntry(row) : null
+    return row ? mapEntryRow(row) : null
   }
 
   async insert(draft: MealPlanEntryDraft, id: string): Promise<MealPlanEntry> {
+    const columns = buildInsertColumns(draft)
+    if (isProductEntryDraft(draft)) {
+      if (!(await this.productExists(draft.productId))) {
+        throw new Error('Продукт не найден')
+      }
+    } else if (!(await this.recipeExists(draft.recipeId))) {
+      throw new Error('Рецепт не найден')
+    }
+
     const client = await this.database.pool.connect()
     try {
       await client.query('BEGIN')
@@ -91,20 +93,25 @@ export class PgMealPlanStore implements MealPlanStore {
       )
       const position = Number(positionResult.rows[0]?.next ?? '0')
       await client.query(
-        `INSERT INTO meal_plan_entries (id, date, slot, recipe_id, position)
-         VALUES ($1, $2::date, $3, $4, $5)`,
-        [id, draft.date, draft.slot, draft.recipeId, position],
+        `INSERT INTO meal_plan_entries (
+           id, date, slot, kind, role, recipe_id, product_id, quantity, unit, position
+         )
+         VALUES ($1, $2::date, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        [
+          id,
+          draft.date,
+          draft.slot,
+          columns.kind,
+          columns.role,
+          columns.recipeId,
+          columns.productId,
+          columns.quantity,
+          columns.unit,
+          position,
+        ],
       )
-      const loaded = await client.query<EntryRow>(
-        `SELECT e.id,
-                to_char(e.date, 'YYYY-MM-DD') AS date,
-                e.slot,
-                e.position,
-                e.recipe_id,
-                r.title,
-                r.minutes
-         FROM meal_plan_entries e
-         JOIN recipes r ON r.id = e.recipe_id
+      const loaded = await client.query<MealPlanEntryRow>(
+        `${ENTRY_SELECT}
          WHERE e.id = $1`,
         [id],
       )
@@ -113,7 +120,7 @@ export class PgMealPlanStore implements MealPlanStore {
       if (!row) {
         throw new Error('Не удалось сохранить запись плана')
       }
-      return this.toEntry(row)
+      return mapEntryRow(row)
     } catch (error) {
       await client.query('ROLLBACK')
       throw error
@@ -192,22 +199,22 @@ export class PgMealPlanStore implements MealPlanStore {
     return Boolean(result.rows[0]?.exists)
   }
 
+  async productExists(productId: string): Promise<boolean> {
+    const result = await this.database.pool.query<{ exists: boolean }>(
+      `SELECT EXISTS(SELECT 1 FROM products WHERE id = $1) AS exists`,
+      [productId],
+    )
+    return Boolean(result.rows[0]?.exists)
+  }
+
   private async loadEntry(client: PoolClient, id: string): Promise<MealPlanEntry | null> {
-    const result = await client.query<EntryRow>(
-      `SELECT e.id,
-              to_char(e.date, 'YYYY-MM-DD') AS date,
-              e.slot,
-              e.position,
-              e.recipe_id,
-              r.title,
-              r.minutes
-       FROM meal_plan_entries e
-       JOIN recipes r ON r.id = e.recipe_id
+    const result = await client.query<MealPlanEntryRow>(
+      `${ENTRY_SELECT}
        WHERE e.id = $1`,
       [id],
     )
     const row = result.rows[0]
-    return row ? this.toEntry(row) : null
+    return row ? mapEntryRow(row) : null
   }
 
   private async listSlotIds(client: PoolClient, date: string, slot: MealSlot): Promise<string[]> {
@@ -242,24 +249,6 @@ export class PgMealPlanStore implements MealPlanStore {
          WHERE id = $4`,
         [date, slot, index, orderedIds[index]],
       )
-    }
-  }
-
-  private toEntry(row: EntryRow): MealPlanEntry {
-    const slot = row.slot
-    if (!isMealSlot(slot)) {
-      throw new Error(`Неизвестный слот в БД: ${slot}`)
-    }
-    return {
-      id: row.id,
-      date: row.date,
-      slot: slot as MealSlot,
-      position: row.position,
-      recipe: {
-        id: row.recipe_id,
-        title: row.title,
-        minutes: row.minutes,
-      },
     }
   }
 }
