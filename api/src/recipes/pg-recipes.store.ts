@@ -40,6 +40,7 @@ export class PgRecipesStore implements RecipesStore, OnModuleInit {
 
   async onModuleInit(): Promise<void> {
     await this.seedIfEmpty()
+    await this.fillEmptySampleRecipes()
   }
 
   async list(query: RecipeListQuery): Promise<RecipeListPage> {
@@ -220,6 +221,35 @@ export class PgRecipesStore implements RecipesStore, OnModuleInit {
       await client.query('BEGIN')
       for (const recipe of sampleRecipes) {
         await this.insertRecipe(client, copyRecipe(recipe))
+      }
+      await client.query('COMMIT')
+    } catch (error) {
+      await client.query('ROLLBACK')
+      throw error
+    } finally {
+      client.release()
+    }
+  }
+
+  /** Seed-заготовки без ингредиентов ломали список покупок по ранним слотам. */
+  private async fillEmptySampleRecipes(): Promise<void> {
+    const client = await this.database.pool.connect()
+    try {
+      await client.query('BEGIN')
+      for (const sample of sampleRecipes) {
+        if (sample.ingredients.length === 0) continue
+        const existing = await client.query<{ id: string }>(
+          `SELECT id FROM recipes WHERE id = $1`,
+          [sample.id],
+        )
+        if (!existing.rows[0]) continue
+        const count = await client.query<{ count: string }>(
+          `SELECT COUNT(*)::text AS count FROM recipe_ingredients WHERE recipe_id = $1`,
+          [sample.id],
+        )
+        if (Number(count.rows[0]?.count ?? '0') > 0) continue
+        await client.query(`DELETE FROM recipe_steps WHERE recipe_id = $1`, [sample.id])
+        await this.insertChildren(client, copyRecipe(sample))
       }
       await client.query('COMMIT')
     } catch (error) {

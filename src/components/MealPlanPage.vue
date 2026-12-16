@@ -770,10 +770,13 @@ function onEntryDragOver(event: DragEvent, date: string): void {
 .meal-plan__entry-title {
   flex: 1;
   min-width: 0;
+  overflow: hidden;
+}
+
+.meal-plan__slot-card .meal-plan__entry-title {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  overflow: hidden;
 }
 
 .meal-plan__entry {
@@ -802,6 +805,8 @@ function onEntryDragOver(event: DragEvent, date: string): void {
   font-size: var(--text-meta-size);
   font-weight: var(--text-meta-weight);
   line-height: var(--text-meta-line);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .meal-plan__entry-remove {

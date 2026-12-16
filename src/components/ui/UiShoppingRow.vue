@@ -46,7 +46,19 @@ const emit = defineEmits<{
   background: var(--editor-bg-surface);
 }
 
+.ui-shopping-row:hover:not(:has(.ui-shopping-row__input:disabled)) {
+  border-color: var(--editor-border-strong);
+  background: var(--editor-bg-surface-hover);
+}
+
+.ui-shopping-row:has(.ui-shopping-row__input:focus-visible) {
+  border-color: var(--editor-border-strong);
+  border-width: var(--stroke-2);
+  padding: calc(var(--space-12) - 1px);
+}
+
 .ui-shopping-row__check {
+  position: relative;
   display: flex;
   flex: 1;
   align-items: center;
@@ -57,8 +69,10 @@ const emit = defineEmits<{
 
 .ui-shopping-row__input {
   position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
   opacity: 0;
-  pointer-events: none;
 }
 
 .ui-shopping-row__box {
@@ -114,6 +128,5 @@ const emit = defineEmits<{
 
 .ui-shopping-row__check:has(.ui-shopping-row__input:disabled) {
   cursor: default;
-  opacity: 0.6;
 }
 </style>

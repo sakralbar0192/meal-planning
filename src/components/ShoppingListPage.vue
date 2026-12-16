@@ -16,7 +16,6 @@ import {
 } from '../meal-plan/meal-plan.ts'
 import {
   formatEndpointLabel,
-  formatPeriodLabel,
   groupShoppingItemsByCategory,
   isEmptyShoppingList,
   isEndDateDisabled,
@@ -46,7 +45,6 @@ import UiWeekNav from './ui/UiWeekNav.vue'
 const route = useRoute()
 const router = useRouter()
 
-const periodLabel = computed(() => formatPeriodLabel(shoppingListState.from, shoppingListState.to))
 const pickerAnchor = computed(() => parseIsoDate(shoppingListState.pickerAnchor) ?? new Date())
 const monthCells = computed(() => monthGrid(pickerAnchor.value))
 const monthLabel = computed(() => monthTitle(pickerAnchor.value))
@@ -208,9 +206,6 @@ async function onToggle(id: string, checked: boolean) {
 
 <template>
   <AppFrame title="Покупки" nav-active="shopping">
-    <template #action>
-      <span class="shopping-list__period-chip">{{ periodLabel }}</span>
-    </template>
     <template #default="{ layout }">
       <div class="shopping-list" :class="`shopping-list--${layout}`">
         <template v-if="shoppingListState.view === 'list'">
@@ -261,7 +256,9 @@ async function onToggle(id: string, checked: boolean) {
                     :name="item.name"
                     :amount="item.amount"
                     :checked="item.checked"
-                    :disabled="shoppingListState.loading || shoppingListState.mutating"
+                    :disabled="
+                      shoppingListState.loading || shoppingListState.mutatingIds.has(item.id)
+                    "
                     @toggle="onToggle(item.id, $event)"
                   />
                 </li>
@@ -342,12 +339,10 @@ async function onToggle(id: string, checked: boolean) {
   min-height: 100%;
 }
 
-.shopping-list__period-chip {
-  font-size: var(--text-meta-size);
-  font-weight: var(--text-meta-weight);
-  line-height: var(--text-meta-line);
-  color: var(--editor-text-secondary);
-  text-transform: capitalize;
+.shopping-list--tablet {
+  width: 100%;
+  max-width: 390px;
+  margin-inline: auto;
 }
 
 .shopping-list__range {

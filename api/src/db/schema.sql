@@ -46,23 +46,8 @@ CREATE TABLE IF NOT EXISTS shopping_list_overlays (
   to_slot TEXT NOT NULL,
   source_key TEXT NOT NULL,
   checked BOOLEAN NOT NULL DEFAULT FALSE,
-  hidden BOOLEAN NOT NULL DEFAULT FALSE,
   PRIMARY KEY (from_date, to_date, from_slot, to_slot, source_key)
 );
-
-CREATE TABLE IF NOT EXISTS shopping_list_manual_items (
-  id TEXT PRIMARY KEY,
-  from_date DATE NOT NULL,
-  to_date DATE NOT NULL,
-  name TEXT NOT NULL,
-  amount TEXT NOT NULL,
-  checked BOOLEAN NOT NULL DEFAULT FALSE,
-  position INTEGER NOT NULL,
-  UNIQUE (from_date, to_date, position)
-);
-
-CREATE INDEX IF NOT EXISTS shopping_list_manual_items_range_idx
-  ON shopping_list_manual_items (from_date, to_date);
 
 CREATE TABLE IF NOT EXISTS ingredient_ai_runs (
   id UUID PRIMARY KEY,
@@ -157,3 +142,25 @@ BEGIN
 END $$;
 
 CREATE INDEX IF NOT EXISTS recipe_ingredients_ai_run_id_idx ON recipe_ingredients (ai_run_id);
+
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM information_schema.tables
+    WHERE table_schema = 'public'
+      AND table_name = 'shopping_list_manual_items'
+  ) THEN
+    DROP TABLE shopping_list_manual_items;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'shopping_list_overlays'
+      AND column_name = 'hidden'
+  ) THEN
+    ALTER TABLE shopping_list_overlays DROP COLUMN hidden;
+  END IF;
+END $$;

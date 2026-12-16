@@ -39,17 +39,6 @@ export type ShoppingListView = 'list' | 'pick-from' | 'pick-to'
 export const DEFAULT_FROM_SLOT: MealSlot = 'breakfast'
 export const DEFAULT_TO_SLOT: MealSlot = 'late'
 
-export function formatPeriodLabel(from: string, to: string): string {
-  const fromDate = parseLooseDate(from)
-  const toDate = parseLooseDate(to)
-  if (!fromDate || !toDate) return `${from} – ${to}`
-  const fromText = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short' }).format(
-    fromDate,
-  )
-  const toText = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short' }).format(toDate)
-  return `${fromText} – ${toText}`
-}
-
 export function formatEndpointLabel(isoDate: string): string {
   const date = parseLooseDate(isoDate)
   if (!date) return isoDate
@@ -94,9 +83,17 @@ export function comparePeriodPoint(
   rightDate: string,
   rightSlot: MealSlot,
 ): number {
-  if (leftDate < rightDate) return -1
-  if (leftDate > rightDate) return 1
+  const left = normalizePeriodDate(leftDate)
+  const right = normalizePeriodDate(rightDate)
+  if (left < right) return -1
+  if (left > right) return 1
   return MEAL_SLOTS.indexOf(leftSlot) - MEAL_SLOTS.indexOf(rightSlot)
+}
+
+function normalizePeriodDate(value: string): string {
+  const trimmed = value.trim()
+  const match = /^(\d{4}-\d{2}-\d{2})/.exec(trimmed)
+  return match?.[1] ?? trimmed
 }
 
 export function clampPeriod(
