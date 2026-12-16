@@ -26,3 +26,7 @@ export function notFound(message: string): ApiError {
 export function badRequest(message: string): ApiError {
   return new ApiError(400, 'VALIDATION_ERROR', message)
 }
+
+export function forbidden(message: string): ApiError {
+  return new ApiError(403, 'FORBIDDEN', message)
+}
