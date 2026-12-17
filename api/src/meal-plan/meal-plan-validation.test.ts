@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { ApiError } from '../common/api-error'
-import { isPastCalendarDate, parseMealPlanDraft, parseRangeQuery } from './meal-plan-validation'
+import {
+  isPastCalendarDate,
+  parseMealPlanDraft,
+  parseMealPlanEntryPatch,
+  parseRangeQuery,
+} from './meal-plan-validation'
 
 describe('parseRangeQuery', () => {
   it('accepts an inclusive range', () => {
@@ -31,7 +36,7 @@ describe('parseRangeQuery', () => {
 describe('parseMealPlanDraft', () => {
   const today = new Date(2026, 2, 11)
 
-  it('accepts a valid draft and trims fields', () => {
+  it('accepts a recipe draft without kind and trims fields', () => {
     assert.deepEqual(
       parseMealPlanDraft(
         {
@@ -45,6 +50,74 @@ describe('parseMealPlanDraft', () => {
         date: '2026-03-15',
         slot: 'lunch',
         recipeId: 'recipe-1',
+      },
+    )
+  })
+
+  it('accepts an explicit recipe kind', () => {
+    assert.deepEqual(
+      parseMealPlanDraft(
+        {
+          date: '2026-03-15',
+          slot: 'lunch',
+          kind: 'recipe',
+          recipeId: 'recipe-1',
+        },
+        today,
+      ),
+      {
+        date: '2026-03-15',
+        slot: 'lunch',
+        kind: 'recipe',
+        recipeId: 'recipe-1',
+      },
+    )
+  })
+
+  it('accepts a product draft with optional unit and role', () => {
+    assert.deepEqual(
+      parseMealPlanDraft(
+        {
+          date: '2026-03-15',
+          slot: 'lunch',
+          kind: 'product',
+          productId: ' product-1 ',
+          quantity: 2,
+          unit: 'шт',
+          role: 'main',
+        },
+        today,
+      ),
+      {
+        date: '2026-03-15',
+        slot: 'lunch',
+        kind: 'product',
+        productId: 'product-1',
+        quantity: 2,
+        unit: 'шт',
+        role: 'main',
+      },
+    )
+  })
+
+  it('accepts a product draft without role or unit', () => {
+    assert.deepEqual(
+      parseMealPlanDraft(
+        {
+          date: '2026-03-15',
+          slot: 'dinner',
+          kind: 'product',
+          productId: 'product-2',
+          quantity: 100,
+        },
+        today,
+      ),
+      {
+        date: '2026-03-15',
+        slot: 'dinner',
+        kind: 'product',
+        productId: 'product-2',
+        quantity: 100,
       },
     )
   })
@@ -79,6 +152,148 @@ describe('parseMealPlanDraft', () => {
     )
   })
 
+  it('rejects productId without kind product', () => {
+    assert.throws(
+      () =>
+        parseMealPlanDraft(
+          {
+            date: '2026-03-15',
+            slot: 'lunch',
+            productId: 'product-1',
+            quantity: 1,
+          },
+          today,
+        ),
+      (error: unknown) =>
+        error instanceof ApiError && error.message === 'Для продукта укажите kind: product',
+    )
+  })
+
+  it('rejects recipe draft with productId', () => {
+    assert.throws(
+      () =>
+        parseMealPlanDraft(
+          {
+            date: '2026-03-15',
+            slot: 'lunch',
+            recipeId: 'recipe-1',
+            productId: 'product-1',
+          },
+          today,
+        ),
+      (error: unknown) =>
+        error instanceof ApiError && error.message === 'Для рецепта не указывайте productId',
+    )
+  })
+
+  it('rejects recipe draft with role', () => {
+    assert.throws(
+      () =>
+        parseMealPlanDraft(
+          {
+            date: '2026-03-15',
+            slot: 'lunch',
+            recipeId: 'recipe-1',
+            role: 'main',
+          },
+          today,
+        ),
+      (error: unknown) =>
+        error instanceof ApiError && error.message === 'Роль задаётся только для продукта',
+    )
+  })
+
+  it('rejects recipe draft with quantity', () => {
+    assert.throws(
+      () =>
+        parseMealPlanDraft(
+          {
+            date: '2026-03-15',
+            slot: 'lunch',
+            recipeId: 'recipe-1',
+            quantity: 1,
+          },
+          today,
+        ),
+      (error: unknown) =>
+        error instanceof ApiError && error.message === 'Количество задаётся только для продукта',
+    )
+  })
+
+  it('rejects recipe draft with unit', () => {
+    assert.throws(
+      () =>
+        parseMealPlanDraft(
+          {
+            date: '2026-03-15',
+            slot: 'lunch',
+            recipeId: 'recipe-1',
+            unit: 'шт',
+          },
+          today,
+        ),
+      (error: unknown) =>
+        error instanceof ApiError && error.message === 'Единица задаётся только для продукта',
+    )
+  })
+
+  it('rejects product draft with recipeId', () => {
+    assert.throws(
+      () =>
+        parseMealPlanDraft(
+          {
+            date: '2026-03-15',
+            slot: 'lunch',
+            kind: 'product',
+            productId: 'product-1',
+            recipeId: 'recipe-1',
+            quantity: 1,
+          },
+          today,
+        ),
+      (error: unknown) =>
+        error instanceof ApiError && error.message === 'Для продукта не указывайте recipeId',
+    )
+  })
+
+  it('rejects non-positive product quantity', () => {
+    assert.throws(
+      () =>
+        parseMealPlanDraft(
+          {
+            date: '2026-03-15',
+            slot: 'lunch',
+            kind: 'product',
+            productId: 'product-1',
+            quantity: 0,
+          },
+          today,
+        ),
+      (error: unknown) =>
+        error instanceof ApiError &&
+        error.message === 'Количество должно быть положительным числом',
+    )
+  })
+
+  it('rejects an invalid product role', () => {
+    assert.throws(
+      () =>
+        parseMealPlanDraft(
+          {
+            date: '2026-03-15',
+            slot: 'lunch',
+            kind: 'product',
+            productId: 'product-1',
+            quantity: 1,
+            role: 'extra',
+          },
+          today,
+        ),
+      (error: unknown) =>
+        error instanceof ApiError && error.message === 'Укажите роль: main или side',
+    )
+  })
+
   it('rejects a past date', () => {
     assert.throws(
       () =>
@@ -92,6 +307,48 @@ describe('parseMealPlanDraft', () => {
         ),
       (error: unknown) =>
         error instanceof ApiError && error.message === 'Нельзя добавить блюдо на прошедшую дату',
+    )
+  })
+})
+
+describe('parseMealPlanEntryPatch', () => {
+  it('accepts role only', () => {
+    assert.deepEqual(parseMealPlanEntryPatch({ role: 'side' }), { role: 'side' })
+  })
+
+  it('accepts quantity only', () => {
+    assert.deepEqual(parseMealPlanEntryPatch({ quantity: 3 }), { quantity: 3 })
+  })
+
+  it('accepts role and quantity', () => {
+    assert.deepEqual(parseMealPlanEntryPatch({ role: 'main', quantity: 1.5 }), {
+      role: 'main',
+      quantity: 1.5,
+    })
+  })
+
+  it('rejects an empty patch', () => {
+    assert.throws(
+      () => parseMealPlanEntryPatch({}),
+      (error: unknown) =>
+        error instanceof ApiError && error.message === 'Укажите role или quantity',
+    )
+  })
+
+  it('rejects an invalid role', () => {
+    assert.throws(
+      () => parseMealPlanEntryPatch({ role: 'extra' }),
+      (error: unknown) =>
+        error instanceof ApiError && error.message === 'Укажите роль: main или side',
+    )
+  })
+
+  it('rejects a non-positive quantity', () => {
+    assert.throws(
+      () => parseMealPlanEntryPatch({ quantity: 0 }),
+      (error: unknown) =>
+        error instanceof ApiError &&
+        error.message === 'Количество должно быть положительным числом',
     )
   })
 })

@@ -17,7 +17,7 @@ describe('buildInsertColumns', () => {
     )
   })
 
-  it('maps product draft with default role=side', () => {
+  it('maps product draft with explicit role', () => {
     assert.deepEqual(
       buildInsertColumns({
         date: '2026-12-20',
@@ -26,6 +26,7 @@ describe('buildInsertColumns', () => {
         productId: 'product-1',
         quantity: 2,
         unit: 'шт',
+        role: 'side',
       }),
       {
         kind: 'product',
@@ -50,6 +51,21 @@ describe('buildInsertColumns', () => {
     assert.equal(columns.role, 'main')
   })
 
+  it('rejects product draft without role', () => {
+    assert.throws(
+      () =>
+        buildInsertColumns({
+          date: '2026-12-20',
+          slot: 'lunch',
+          kind: 'product',
+          productId: 'product-1',
+          quantity: 1,
+        }),
+      (error: unknown) =>
+        error instanceof Error && error.message === 'Укажите роль продукта: main или side',
+    )
+  })
+
   it('rejects non-positive product quantity', () => {
     for (const quantity of [0, -1, Number.NaN]) {
       assert.throws(
@@ -60,6 +76,7 @@ describe('buildInsertColumns', () => {
             kind: 'product',
             productId: 'product-1',
             quantity,
+            role: 'main',
           }),
         (error: unknown) =>
           error instanceof Error &&

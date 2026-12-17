@@ -4,8 +4,10 @@ import { Database } from '../db/database'
 import { buildInsertColumns, mapEntryRow, type MealPlanEntryRow } from './meal-plan-entry-map'
 import {
   isProductEntryDraft,
+  withResolvedProductRole,
   type MealPlanEntry,
   type MealPlanEntryDraft,
+  type MealPlanEntryPatch,
   type MealPlanMoveDraft,
   type MealSlot,
 } from './meal-plan'
@@ -69,15 +71,6 @@ export class PgMealPlanStore implements MealPlanStore {
   }
 
   async insert(draft: MealPlanEntryDraft, id: string): Promise<MealPlanEntry> {
-    const columns = buildInsertColumns(draft)
-    if (isProductEntryDraft(draft)) {
-      if (!(await this.productExists(draft.productId))) {
-        throw new Error('Продукт не найден')
-      }
-    } else if (!(await this.recipeExists(draft.recipeId))) {
-      throw new Error('Рецепт не найден')
-    }
-
     const client = await this.database.pool.connect()
     try {
       await client.query('BEGIN')
@@ -85,6 +78,12 @@ export class PgMealPlanStore implements MealPlanStore {
         draft.date,
         draft.slot,
       ])
+
+      const insertDraft = isProductEntryDraft(draft)
+        ? withResolvedProductRole(draft, await this.slotHasMain(client, draft.date, draft.slot))
+        : draft
+      const columns = buildInsertColumns(insertDraft)
+
       const positionResult = await client.query<{ next: string }>(
         `SELECT COALESCE(MAX(position), -1) + 1 AS next
          FROM meal_plan_entries
@@ -184,6 +183,26 @@ export class PgMealPlanStore implements MealPlanStore {
     }
   }
 
+  async updateEntry(id: string, patch: MealPlanEntryPatch): Promise<MealPlanEntry | null> {
+    const existing = await this.findById(id)
+    if (!existing || existing.kind !== 'product') {
+      return null
+    }
+
+    const role = patch.role ?? existing.role
+    const quantity = patch.quantity ?? existing.quantity
+    const result = await this.database.pool.query(
+      `UPDATE meal_plan_entries
+       SET role = $1, quantity = $2
+       WHERE id = $3 AND kind = 'product'`,
+      [role, quantity, id],
+    )
+    if ((result.rowCount ?? 0) === 0) {
+      return null
+    }
+    return this.findById(id)
+  }
+
   async remove(id: string): Promise<boolean> {
     const result = await this.database.pool.query(`DELETE FROM meal_plan_entries WHERE id = $1`, [
       id,
@@ -203,6 +222,17 @@ export class PgMealPlanStore implements MealPlanStore {
     const result = await this.database.pool.query<{ exists: boolean }>(
       `SELECT EXISTS(SELECT 1 FROM products WHERE id = $1) AS exists`,
       [productId],
+    )
+    return Boolean(result.rows[0]?.exists)
+  }
+
+  private async slotHasMain(client: PoolClient, date: string, slot: MealSlot): Promise<boolean> {
+    const result = await client.query<{ exists: boolean }>(
+      `SELECT EXISTS(
+         SELECT 1 FROM meal_plan_entries
+         WHERE date = $1::date AND slot = $2 AND role = 'main'
+       ) AS exists`,
+      [date, slot],
     )
     return Boolean(result.rows[0]?.exists)
   }
