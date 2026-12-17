@@ -40,9 +40,12 @@ export function buildInsertColumns(draft: MealPlanEntryDraft): MealPlanEntryInse
     if (!(draft.quantity > 0) || !Number.isFinite(draft.quantity)) {
       throw new Error('Количество продукта должно быть положительным числом')
     }
+    if (draft.role !== 'main' && draft.role !== 'side') {
+      throw new Error('Укажите роль продукта: main или side')
+    }
     return {
       kind: 'product',
-      role: draft.role ?? 'side',
+      role: draft.role,
       recipeId: null,
       productId: draft.productId,
       quantity: draft.quantity,
