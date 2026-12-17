@@ -23,9 +23,11 @@ import {
   monthGrid,
   monthRange,
   monthTitle,
+  oppositeRole,
   parseIsoDate,
   planIsEmpty,
   productPickMeta,
+  type MealPlanEntry,
   type MealSlot,
   type ProductUnit,
   WEEKDAY_LABELS,
@@ -43,10 +45,12 @@ import {
   removeMealPlanEntry,
   setPlanView,
   setSelectedDate,
+  updateMealPlanEntryRole,
 } from '../meal-plan/meal-plan-collection.ts'
 import { loadProducts, productCollection } from '../products/product-collection.ts'
 import { loadRecipes, recipeCollection } from '../recipes/recipe-collection.ts'
 import { recipeMeta } from '../recipes/recipe-list.ts'
+import MealPlanSlotEntries from './MealPlanSlotEntries.vue'
 import UiDragGhost from './ui/UiDragGhost.vue'
 import UiKindTabs, { type KindTab } from './ui/UiKindTabs.vue'
 import UiPlanPickRow from './ui/UiPlanPickRow.vue'
@@ -327,11 +331,30 @@ function openCreateProduct() {
 
 async function removeEntry(id: string, date: string) {
   if (mealPlanState.mutating || !canEditPlanDate(date)) return
+  busyEntryId.value = id
   try {
     await removeMealPlanEntry(id)
   } catch {
     /* error in state */
+  } finally {
+    busyEntryId.value = ''
   }
+}
+
+async function toggleEntryRole(entry: MealPlanEntry) {
+  if (mealPlanState.mutating || !canEditPlanDate(entry.date) || !isProductEntry(entry)) return
+  busyEntryId.value = entry.id
+  try {
+    await updateMealPlanEntryRole(entry.id, oppositeRole(entry.role))
+  } catch {
+    /* error in state */
+  } finally {
+    busyEntryId.value = ''
+  }
+}
+
+function onSlotEntryDragStart(event: DragEvent, entry: MealPlanEntry, date: string) {
+  onEntryDragStart(event, entry.id, entryTitle(entry), date)
 }
 
 function dayNumber(isoDate: string): string {
@@ -701,31 +724,21 @@ function onEntryDragOver(event: DragEvent, date: string): void {
                   <div class="meal-plan__slot-head">
                     <span>{{ MEAL_SLOT_LABELS[slot] }}</span>
                   </div>
-                  <div
-                    v-for="entry in entriesForSlot(mealPlanState.entries, iso, slot)"
-                    :key="entry.id"
-                    class="meal-plan__entry"
-                    :class="{ 'meal-plan__entry--dragging': dragEntryId === entry.id }"
-                    :draggable="canEditPlanDate(iso) && !mealPlanState.mutating"
-                    @dragstart="onEntryDragStart($event, entry.id, entryTitle(entry), iso)"
-                    @dragend="onEntryDragEnd"
-                    @dragover="onEntryDragOver($event, iso)"
-                    @drop="onEntryDrop($event, iso, slot, entry.id)"
-                  >
-                    <span class="meal-plan__entry-title" :title="entryTitle(entry)">{{
-                      entryTitle(entry)
-                    }}</span>
-                    <button
-                      v-if="canEditPlanDate(iso)"
-                      class="meal-plan__entry-remove"
-                      type="button"
-                      aria-label="Убрать"
-                      :disabled="mealPlanState.mutating || busyEntryId === entry.id"
-                      @click.stop="removeEntry(entry.id, iso)"
-                    >
-                      ×
-                    </button>
-                  </div>
+                  <MealPlanSlotEntries
+                    :entries="entriesForSlot(mealPlanState.entries, iso, slot)"
+                    :editable="canEditPlanDate(iso)"
+                    :mutating="mealPlanState.mutating"
+                    :busy-entry-id="busyEntryId"
+                    :drag-entry-id="dragEntryId"
+                    compact
+                    empty-text=""
+                    @remove="removeEntry($event, iso)"
+                    @toggle-role="toggleEntryRole"
+                    @entry-dragstart="(event, entry) => onSlotEntryDragStart(event, entry, iso)"
+                    @entry-dragend="onEntryDragEnd"
+                    @entry-dragover="onEntryDragOver($event, iso)"
+                    @entry-drop="(event, beforeId) => onEntryDrop(event, iso, slot, beforeId)"
+                  />
                 </div>
               </div>
             </div>
@@ -820,39 +833,25 @@ function onEntryDragOver(event: DragEvent, date: string): void {
                   + Добавить
                 </UiTextButton>
               </div>
-              <p
-                v-if="entriesForSlot(dayEntries, mealPlanState.selectedDate, slot).length === 0"
-                class="meal-plan__slot-empty"
-              >
-                {{ selectedEditable ? 'Пусто' : 'Прошедший день' }}
-              </p>
-              <div
-                v-for="entry in entriesForSlot(dayEntries, mealPlanState.selectedDate, slot)"
-                :key="entry.id"
-                class="meal-plan__entry"
-                :class="{ 'meal-plan__entry--dragging': dragEntryId === entry.id }"
-                :draggable="selectedEditable && !mealPlanState.mutating"
-                @dragstart="
-                  onEntryDragStart($event, entry.id, entryTitle(entry), mealPlanState.selectedDate)
+              <MealPlanSlotEntries
+                :entries="entriesForSlot(dayEntries, mealPlanState.selectedDate, slot)"
+                :editable="selectedEditable"
+                :mutating="mealPlanState.mutating"
+                :busy-entry-id="busyEntryId"
+                :drag-entry-id="dragEntryId"
+                :empty-text="selectedEditable ? 'Пусто' : 'Прошедший день'"
+                @remove="removeEntry($event, mealPlanState.selectedDate)"
+                @toggle-role="toggleEntryRole"
+                @entry-dragstart="
+                  (event, entry) => onSlotEntryDragStart(event, entry, mealPlanState.selectedDate)
                 "
-                @dragend="onEntryDragEnd"
-                @dragover="onEntryDragOver($event, mealPlanState.selectedDate)"
-                @drop="onEntryDrop($event, mealPlanState.selectedDate, slot, entry.id)"
-              >
-                <span class="meal-plan__entry-title" :title="entryTitle(entry)">{{
-                  entryTitle(entry)
-                }}</span>
-                <button
-                  v-if="selectedEditable"
-                  class="meal-plan__entry-remove"
-                  type="button"
-                  aria-label="Убрать"
-                  :disabled="mealPlanState.mutating || busyEntryId === entry.id"
-                  @click="removeEntry(entry.id, mealPlanState.selectedDate)"
-                >
-                  ×
-                </button>
-              </div>
+                @entry-dragend="onEntryDragEnd"
+                @entry-dragover="onEntryDragOver($event, mealPlanState.selectedDate)"
+                @entry-drop="
+                  (event, beforeId) =>
+                    onEntryDrop(event, mealPlanState.selectedDate, slot, beforeId)
+                "
+              />
             </section>
           </div>
         </template>
@@ -889,7 +888,6 @@ function onEntryDragOver(event: DragEvent, date: string): void {
 .meal-plan__status,
 .meal-plan__error,
 .meal-plan__hint,
-.meal-plan__slot-empty,
 .meal-plan__panel-meta,
 .meal-plan__recipe-meta {
   margin: 0;
@@ -989,79 +987,12 @@ function onEntryDragOver(event: DragEvent, date: string): void {
 
 .meal-plan__slot-title,
 .meal-plan__panel-title,
-.meal-plan__recipe-title,
-.meal-plan__entry-title {
+.meal-plan__recipe-title {
   margin: 0;
   font-size: var(--text-body-size);
   font-weight: var(--text-title-weight);
   line-height: var(--text-body-line);
   color: var(--editor-text-primary);
-}
-
-.meal-plan__entry-title {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.meal-plan__slot-card .meal-plan__entry-title {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.meal-plan__entry {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  min-width: 0;
-  padding: var(--space-4) 0;
-}
-
-.meal-plan__entry[draggable='true'] {
-  cursor: grab;
-}
-
-.meal-plan__entry--dragging {
-  opacity: 0.45;
-}
-
-.meal-plan__slot-card .meal-plan__entry {
-  padding: var(--space-8);
-  border-radius: var(--radius-8);
-  background: var(--editor-bg-field);
-}
-
-.meal-plan__slot .meal-plan__entry-title {
-  font-size: var(--text-meta-size);
-  font-weight: var(--text-meta-weight);
-  line-height: var(--text-meta-line);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.meal-plan__entry-remove {
-  flex-shrink: 0;
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-4);
-  background: transparent;
-  color: var(--editor-text-secondary);
-  font-size: var(--text-body-size);
-  line-height: 1;
-  cursor: pointer;
-}
-
-.meal-plan__entry-remove:hover:not(:disabled) {
-  color: var(--editor-text-accent);
-}
-
-.meal-plan__entry-remove:disabled {
-  color: var(--editor-text-disabled);
-  cursor: default;
 }
 
 .meal-plan__desktop {

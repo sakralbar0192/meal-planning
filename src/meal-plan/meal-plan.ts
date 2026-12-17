@@ -79,6 +79,10 @@ export type MealPlanMoveDraft = {
   position?: number
 }
 
+export type MealPlanEntryPatch = {
+  role?: MealPlanEntryRole
+}
+
 export type PlanView = 'week' | 'month'
 
 export const WEEKDAY_LABELS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'] as const
@@ -121,6 +125,43 @@ export function productPickMeta(
   const qty = productQuantityMeta(quantity, unit)
   if (role === undefined) return qty
   return `${qty} · ${role === 'main' ? 'основное' : 'дополнение'}`
+}
+
+export function partitionSlotEntries(entries: MealPlanEntry[]): {
+  mains: MealPlanEntry[]
+  sides: MealPlanEntry[]
+} {
+  const mains: MealPlanEntry[] = []
+  const sides: MealPlanEntry[] = []
+  for (const entry of entries) {
+    if (entry.role === 'side') sides.push(entry)
+    else mains.push(entry)
+  }
+  return { mains, sides }
+}
+
+export function slotShowsRoleBlocks(mains: MealPlanEntry[], sides: MealPlanEntry[]): boolean {
+  return mains.length > 0 && sides.length > 0
+}
+
+export function entryLineLabel(entry: MealPlanEntry, options?: { showMainHint?: boolean }): string {
+  if (isRecipeEntry(entry)) return entry.recipe.title
+  const unit = entry.unit ?? entry.product.defaultUnit
+  const base = `${entry.product.name} · ${productQuantityMeta(entry.quantity, unit)}`
+  if (options?.showMainHint && entry.role === 'main') return `${base} (основное)`
+  return base
+}
+
+export function canToggleEntryRole(entry: MealPlanEntry): boolean {
+  return isProductEntry(entry)
+}
+
+export function roleToggleLabel(role: MealPlanEntryRole): string {
+  return role === 'main' ? 'Сделать дополнением' : 'Сделать основным'
+}
+
+export function oppositeRole(role: MealPlanEntryRole): MealPlanEntryRole {
+  return role === 'main' ? 'side' : 'main'
 }
 
 export function parseIsoDate(value: string): Date | null {
