@@ -70,6 +70,11 @@ export type MealPlanMoveDraft = {
   position?: number
 }
 
+export type MealPlanEntryPatch = {
+  role?: MealPlanEntryRole
+  quantity?: number
+}
+
 export function isMealSlot(value: string): value is MealSlot {
   return (MEAL_SLOTS as readonly string[]).includes(value)
 }
@@ -78,6 +83,32 @@ export function isProductUnit(value: string): value is ProductUnit {
   return (PRODUCT_UNITS as readonly string[]).includes(value)
 }
 
+export function isMealPlanEntryRole(value: string): value is MealPlanEntryRole {
+  return value === 'main' || value === 'side'
+}
+
 export function isProductEntryDraft(draft: MealPlanEntryDraft): draft is MealPlanProductEntryDraft {
   return draft.kind === 'product'
+}
+
+/** Авто-роль product: side если в слоте уже есть main, иначе main; явный role перекрывает. */
+export function resolveProductRole(
+  explicit: MealPlanEntryRole | undefined,
+  slotHasMain: boolean,
+): MealPlanEntryRole {
+  if (explicit !== undefined) {
+    return explicit
+  }
+  return slotHasMain ? 'side' : 'main'
+}
+
+/** Draft к insert: role всегда задан после авто-правил слота. */
+export function withResolvedProductRole(
+  draft: MealPlanProductEntryDraft,
+  slotHasMain: boolean,
+): MealPlanProductEntryDraft & { role: MealPlanEntryRole } {
+  return {
+    ...draft,
+    role: resolveProductRole(draft.role, slotHasMain),
+  }
 }
