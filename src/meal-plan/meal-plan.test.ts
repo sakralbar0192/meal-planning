@@ -2,13 +2,17 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   canEditPlanDate,
+  defaultProductQuantity,
+  entryForProductInSlot,
   entryForRecipeInSlot,
+  entryTitle,
   isNoOpMealPlanMove,
   isPastDate,
   isWeekPrevDisabled,
   monthGrid,
   monthRange,
   parseIsoDate,
+  productPickMeta,
   startOfWeek,
   weekDates,
   weekRange,
@@ -106,11 +110,36 @@ describe('past date helpers', () => {
         date: '2026-03-11',
         slot: 'lunch',
         position: 0,
+        kind: 'recipe',
+        role: 'main',
         recipe: { id: 'r1', title: 'Суп', minutes: 30 },
       },
     ]
     assert.equal(entryForRecipeInSlot(entries, '2026-03-11', 'lunch', 'r1')?.id, 'e1')
     assert.equal(entryForRecipeInSlot(entries, '2026-03-11', 'lunch', 'r2'), undefined)
+  })
+
+  it('finds a product entry and builds titles/meta', () => {
+    const entries: MealPlanEntry[] = [
+      {
+        id: 'e2',
+        date: '2026-03-11',
+        slot: 'lunch',
+        position: 1,
+        kind: 'product',
+        role: 'side',
+        product: { id: 'p1', name: 'Хлеб', defaultUnit: 'г' },
+        quantity: 200,
+        unit: 'г',
+      },
+    ]
+    assert.equal(entryForProductInSlot(entries, '2026-03-11', 'lunch', 'p1')?.id, 'e2')
+    assert.equal(entryTitle(entries[0]!), 'Хлеб')
+    assert.equal(defaultProductQuantity('шт'), 1)
+    assert.equal(defaultProductQuantity('г'), 100)
+    assert.equal(defaultProductQuantity('мл'), 100)
+    assert.equal(productPickMeta(100, 'г'), '100 г')
+    assert.equal(productPickMeta(200, 'г', 'side'), '200 г · дополнение')
   })
 })
 
@@ -124,6 +153,8 @@ describe('isNoOpMealPlanMove', () => {
       date,
       slot,
       position,
+      kind: 'recipe',
+      role: 'main',
       recipe: { id: recipeId, title: id, minutes: 10 },
     }
   }
