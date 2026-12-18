@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Strip Co-authored-by trailers that mention Cursor (any casing).
+# Strip AI tooling fingerprints from commit messages.
 # Enable once per clone: git config core.hooksPath .githooks
 
 set -euo pipefail
@@ -10,6 +10,11 @@ if [[ -z "$msg_file" || ! -f "$msg_file" ]]; then
 fi
 
 tmp="$(mktemp)"
-# Remove lines like: Co-authored-by: ...Cursor...
-grep -viE '^[[:space:]]*Co-authored-by:.*Cursor' "$msg_file" >"$tmp" || true
-mv "$tmp" "$msg_file"
+grep -viE '^[[:space:]]*Co-authored-by:.*(Cursor|Grok|cursoragent)' "$msg_file" \
+  | grep -viE '^[[:space:]]*Made with[[:space:]].*(Grok|Cursor)' \
+  >"$tmp" || true
+# Trim trailing blank lines
+perl -i -pe 'chomp if eof' "$tmp" 2>/dev/null || true
+# Ensure file ends with single newline
+printf '%s\n' "$(cat "$tmp")" >"$msg_file"
+rm -f "$tmp"
