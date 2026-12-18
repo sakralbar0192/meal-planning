@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Strip Co-authored-by trailers that mention Cursor (any casing).
+# Enable once per clone: git config core.hooksPath .githooks
+
+set -euo pipefail
+
+msg_file="${1:-}"
+if [[ -z "$msg_file" || ! -f "$msg_file" ]]; then
+  exit 0
+fi
+
+tmp="$(mktemp)"
+# Remove lines like: Co-authored-by: ...Cursor...
+grep -viE '^[[:space:]]*Co-authored-by:.*Cursor' "$msg_file" >"$tmp" || true
+mv "$tmp" "$msg_file"
