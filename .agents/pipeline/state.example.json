@@ -1,0 +1,15 @@
+{
+  "mode": "pipeline",
+  "epicBranch": "feature/nutrition-family-planning",
+  "sliceId": "t1",
+  "sliceSlug": "meal-plan-add-panel",
+  "branch": "feature/t1-meal-plan-add-panel",
+  "baseBranch": "feature/nutrition-family-planning",
+  "phase": "plan",
+  "planApproved": false,
+  "reviewIteration": 0,
+  "maxReviewIterations": 3,
+  "prUrl": null,
+  "lastError": null,
+  "notes": ""
+}
