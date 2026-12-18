@@ -9,12 +9,8 @@ alwaysApply: true
 
 - Без одобренного плана код не писать: задача «понять / спланировать» — только план; реализация только после явного «ок» / «делай» (см. `.agents/workflow.md`).
 - UI только по макету: не добавлять экраны, кнопки и состояния вне Figma/vibma (см. `.agents/mockups.md`).
-<<<<<<< Updated upstream
-- Срез до 500 строк diff. Агент не коммитит и не пушит. Большую задачу режет и останавливается после первого среза. Перед списком коммитов прогоняет `npm run format`, линтер и тесты, если они есть. В конце среза отдаёт команды `git add` и `git commit` по частям и сам их не выполняет.
-=======
 - Ветки: эпик — `feature/nutrition-family-planning`; каждый срез (T*.*) — отдельная ветка (напр. `feature/t1.2-product-crud`), не коммитить срез прямо в ветку фичи (см. `.agents/workflow.md`). В пайплайне — stacked-ветки (см. `.agents/pipeline.md`).
-- Два режима (см. `.agents/workflow.md` + `.agents/pipeline.md`): **ручной** — три чата (разработка → ревью → коммиты), агент не коммитит и не пушит; **пайплайн** — после «ок» плана оркестратор (`slice-pipeline`) сам гоняет implement → review/fix → ship (commit/push/MR, без Co-authored-by Cursor, без merge). ~500 строк diff — ориентир нарезки. Format / lint / tests перед сдачей.
->>>>>>> Stashed changes
+- Два режима (см. `.agents/workflow.md` + `.agents/pipeline.md`): **ручной** — три чата / команды commit пользователю, агент не коммитит и не пушит; **пайплайн** — после «ок» плана оркестратор (`slice-pipeline`) сам гоняет implement → review/fix → ship (commit/push/MR, без Co-authored-by Cursor, без merge). Срез до ~500 строк diff; большую задачу резать и останавливаться после первого среза. Format / lint / tests перед сдачей.
 - Фронт: Vue 3 SPA (Vite), TypeScript strict, только `<script setup>`. Стили — scoped CSS. Router, Pinia, Tailwind и UI-кит — только когда без них задача не решается.
 - Бэк: один Nest, JSON REST для веба и будущего мобильного клиента. Без HTML. ORM, очередь, Swagger и микросервисы — не заранее.
 - Новая зависимость — только если текущий стек не справляется, и в том же срезе сказано зачем.
