@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import MealPlanAddPage from './components/MealPlanAddPage.vue'
 import MealPlanPage from './components/MealPlanPage.vue'
+import ProductCreatePage from './components/ProductCreatePage.vue'
 import RecipeDetail from './components/RecipeDetail.vue'
 import RecipeForm from './components/RecipeForm.vue'
 import RecipeList from './components/RecipeList.vue'
@@ -21,6 +22,10 @@ export const router = createRouter({
     {
       path: '/plan/add',
       component: MealPlanAddPage,
+    },
+    {
+      path: '/plan/products/new',
+      component: ProductCreatePage,
     },
     {
       path: '/shopping',

@@ -2,6 +2,7 @@ import { reactive } from 'vue'
 import type {
   MealPlanEntry,
   MealPlanEntryDraft,
+  MealPlanEntryRole,
   MealPlanMoveDraft,
   MealSlot,
   PlanView,
@@ -21,6 +22,7 @@ import {
   deleteMealPlanEntry,
   listMealPlan,
   patchMealPlanEntry,
+  patchMealPlanEntryFields,
 } from './meal-plan-api.ts'
 
 type MealPlanState = {
@@ -166,6 +168,36 @@ export async function moveMealPlanEntry(
     mealPlanState.selectedDate = moved.date
     mealPlanState.anchorDate = moved.date
     return moved
+  } catch (error) {
+    mealPlanState.error = errorMessage(error)
+    throw error
+  } finally {
+    mealPlanState.mutating = false
+  }
+}
+
+export async function updateMealPlanEntryRole(
+  id: string,
+  role: MealPlanEntryRole,
+): Promise<MealPlanEntry> {
+  const existing = mealPlanState.entries.find((entry) => entry.id === id)
+  if (!existing) {
+    const error = new Error('Запись плана не найдена')
+    mealPlanState.error = error.message
+    throw error
+  }
+  if (!canEditPlanDate(existing.date)) {
+    const error = new Error('Нельзя изменить прошедший день')
+    mealPlanState.error = error.message
+    throw error
+  }
+  mealPlanState.mutating = true
+  mealPlanState.error = ''
+  try {
+    const updated = await patchMealPlanEntryFields(id, { role })
+    const index = mealPlanState.entries.findIndex((entry) => entry.id === id)
+    if (index !== -1) mealPlanState.entries.splice(index, 1, updated)
+    return updated
   } catch (error) {
     mealPlanState.error = errorMessage(error)
     throw error

@@ -2,13 +2,23 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   canEditPlanDate,
+  canToggleEntryRole,
+  defaultProductQuantity,
+  entryForProductInSlot,
   entryForRecipeInSlot,
+  entryLineLabel,
+  entryTitle,
   isNoOpMealPlanMove,
   isPastDate,
   isWeekPrevDisabled,
   monthGrid,
   monthRange,
+  oppositeRole,
   parseIsoDate,
+  partitionSlotEntries,
+  productPickMeta,
+  roleToggleLabel,
+  slotShowsRoleBlocks,
   startOfWeek,
   weekDates,
   weekRange,
@@ -106,11 +116,103 @@ describe('past date helpers', () => {
         date: '2026-03-11',
         slot: 'lunch',
         position: 0,
+        kind: 'recipe',
+        role: 'main',
         recipe: { id: 'r1', title: 'Суп', minutes: 30 },
       },
     ]
     assert.equal(entryForRecipeInSlot(entries, '2026-03-11', 'lunch', 'r1')?.id, 'e1')
     assert.equal(entryForRecipeInSlot(entries, '2026-03-11', 'lunch', 'r2'), undefined)
+  })
+
+  it('finds a product entry and builds titles/meta', () => {
+    const entries: MealPlanEntry[] = [
+      {
+        id: 'e2',
+        date: '2026-03-11',
+        slot: 'lunch',
+        position: 1,
+        kind: 'product',
+        role: 'side',
+        product: { id: 'p1', name: 'Хлеб', defaultUnit: 'г' },
+        quantity: 200,
+        unit: 'г',
+      },
+    ]
+    assert.equal(entryForProductInSlot(entries, '2026-03-11', 'lunch', 'p1')?.id, 'e2')
+    assert.equal(entryTitle(entries[0]!), 'Хлеб')
+    assert.equal(defaultProductQuantity('шт'), 1)
+    assert.equal(defaultProductQuantity('г'), 100)
+    assert.equal(defaultProductQuantity('мл'), 100)
+    assert.equal(productPickMeta(100, 'г'), '100 г')
+    assert.equal(productPickMeta(200, 'г', 'side'), '200 г · дополнение')
+  })
+})
+
+describe('slot role partition and labels', () => {
+  const recipeMain: MealPlanEntry = {
+    id: 'r1',
+    date: '2026-03-11',
+    slot: 'lunch',
+    position: 0,
+    kind: 'recipe',
+    role: 'main',
+    recipe: { id: 'soup', title: 'Борщ', minutes: 40 },
+  }
+  const productSide: MealPlanEntry = {
+    id: 'p1',
+    date: '2026-03-11',
+    slot: 'lunch',
+    position: 1,
+    kind: 'product',
+    role: 'side',
+    product: { id: 'bread', name: 'Хлеб', defaultUnit: 'г' },
+    quantity: 200,
+    unit: 'г',
+  }
+  const productMain: MealPlanEntry = {
+    id: 'p2',
+    date: '2026-03-11',
+    slot: 'breakfast',
+    position: 0,
+    kind: 'product',
+    role: 'main',
+    product: { id: 'apple', name: 'Яблоко', defaultUnit: 'шт' },
+    quantity: 1,
+    unit: 'шт',
+  }
+
+  it('partitions mains and sides by role', () => {
+    assert.deepEqual(partitionSlotEntries([recipeMain, productSide]), {
+      mains: [recipeMain],
+      sides: [productSide],
+    })
+    assert.deepEqual(partitionSlotEntries([productMain]), {
+      mains: [productMain],
+      sides: [],
+    })
+  })
+
+  it('shows role blocks only when both mains and sides exist', () => {
+    assert.equal(slotShowsRoleBlocks([recipeMain], [productSide]), true)
+    assert.equal(slotShowsRoleBlocks([recipeMain], []), false)
+    assert.equal(slotShowsRoleBlocks([], [productSide]), false)
+  })
+
+  it('builds entry line labels with qty and optional main hint', () => {
+    assert.equal(entryLineLabel(recipeMain), 'Борщ')
+    assert.equal(entryLineLabel(productSide), 'Хлеб · 200 г')
+    assert.equal(entryLineLabel(productMain), 'Яблоко · 1 шт')
+    assert.equal(entryLineLabel(productMain, { showMainHint: true }), 'Яблоко · 1 шт (основное)')
+  })
+
+  it('allows role toggle only for products and maps CTA copy', () => {
+    assert.equal(canToggleEntryRole(recipeMain), false)
+    assert.equal(canToggleEntryRole(productSide), true)
+    assert.equal(roleToggleLabel('side'), 'Сделать основным')
+    assert.equal(roleToggleLabel('main'), 'Сделать дополнением')
+    assert.equal(oppositeRole('main'), 'side')
+    assert.equal(oppositeRole('side'), 'main')
   })
 })
 
@@ -124,6 +226,8 @@ describe('isNoOpMealPlanMove', () => {
       date,
       slot,
       position,
+      kind: 'recipe',
+      role: 'main',
       recipe: { id: recipeId, title: id, minutes: 10 },
     }
   }

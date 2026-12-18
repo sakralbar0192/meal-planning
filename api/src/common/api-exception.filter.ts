@@ -42,6 +42,7 @@ function toErrorBody(exception: unknown): ApiErrorBody & { status: number } {
 
 function httpCode(status: number): string {
   if (status === 400) return 'VALIDATION_ERROR'
+  if (status === 403) return 'FORBIDDEN'
   if (status === 404) return 'NOT_FOUND'
   if (status === 409) return 'CONFLICT'
   return 'HTTP_ERROR'
