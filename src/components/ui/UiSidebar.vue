@@ -3,7 +3,7 @@ withDefaults(
   defineProps<{
     appName?: string
     tagline?: string
-    active?: 'recipes' | 'plan' | 'shopping'
+    active?: 'recipes' | 'plan' | 'shopping' | 'family'
   }>(),
   {
     appName: 'Family Meal',
@@ -40,6 +40,13 @@ withDefaults(
         to="/shopping"
       >
         Покупки
+      </router-link>
+      <router-link
+        class="ui-sidebar__link"
+        :class="{ 'ui-sidebar__link--active': active === 'family' }"
+        to="/family"
+      >
+        Семья
       </router-link>
     </nav>
   </aside>
