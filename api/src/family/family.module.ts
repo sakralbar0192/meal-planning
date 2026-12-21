@@ -11,5 +11,6 @@ import { PgFamilyMembersStore } from './pg-family-members.store'
     PgFamilyMembersStore,
     { provide: FAMILY_MEMBERS_STORE, useExisting: PgFamilyMembersStore },
   ],
+  exports: [FAMILY_MEMBERS_STORE],
 })
 export class FamilyModule {}
