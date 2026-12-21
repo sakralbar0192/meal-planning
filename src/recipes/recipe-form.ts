@@ -92,11 +92,25 @@ export function buildIngredient(
   unit: string,
   id: string,
   byTaste = false,
+  nutrition: {
+    kcal?: number | null
+    protein?: number | null
+    fat?: number | null
+    carbs?: number | null
+    nutritionSource?: Ingredient['nutritionSource']
+    amountGrams?: number | null
+  } = {},
 ): Ingredient {
   return {
     id,
     name: name.trim(),
     amount: byTaste ? BY_TASTE_AMOUNT : formatAmount(qty, unit),
+    kcal: nutrition.kcal ?? null,
+    protein: nutrition.protein ?? null,
+    fat: nutrition.fat ?? null,
+    carbs: nutrition.carbs ?? null,
+    nutritionSource: nutrition.nutritionSource ?? null,
+    amountGrams: byTaste ? null : (nutrition.amountGrams ?? null),
   }
 }
 

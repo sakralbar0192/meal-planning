@@ -28,7 +28,7 @@ const props = withDefaults(
 )
 
 const panel = ref<IngredientPanel | null>(null)
-type IngredientEditorExpose = { flushForSubmit: () => boolean }
+type IngredientEditorExpose = { flushForSubmit: () => boolean | Promise<boolean> }
 
 const ingredientEditor = ref<IngredientEditorExpose | null>(null)
 
@@ -88,7 +88,7 @@ function isEditingRow(id: string): boolean {
   return panel.value?.kind === 'edit' && panel.value.id === id
 }
 
-function flushForSubmit(): boolean {
+function flushForSubmit(): boolean | Promise<boolean> {
   if (panel.value === null) return true
   if (ingredientEditor.value === null) return false
   return ingredientEditor.value.flushForSubmit()

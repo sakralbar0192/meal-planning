@@ -33,26 +33,47 @@ export async function listRecipes(params: RecipeListParams = {}): Promise<Recipe
   if (params.page !== undefined) search.set('page', String(params.page))
   if (params.pageSize !== undefined) search.set('pageSize', String(params.pageSize))
   const query = search.toString()
-  return requestJson<RecipeListPage>(`/recipes${query ? `?${query}` : ''}`)
+  const page = await requestJson<RecipeListPage>(`/recipes${query ? `?${query}` : ''}`)
+  return { ...page, items: page.items.map(normalizeRecipe) }
 }
 
-export function getRecipe(id: string): Promise<Recipe> {
-  return requestJson<Recipe>(`/recipes/${encodeURIComponent(id)}`)
+export async function getRecipe(id: string): Promise<Recipe> {
+  return normalizeRecipe(await requestJson<Recipe>(`/recipes/${encodeURIComponent(id)}`))
 }
 
-export function createRecipe(draft: RecipeDraft): Promise<Recipe> {
-  return requestJson<Recipe>('/recipes', {
+export async function createRecipe(draft: RecipeDraft): Promise<Recipe> {
+  return normalizeRecipe(
+    await requestJson<Recipe>('/recipes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(draft),
+    }),
+  )
+}
+
+export async function updateRecipe(id: string, draft: RecipeDraft): Promise<Recipe> {
+  return normalizeRecipe(
+    await requestJson<Recipe>(`/recipes/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(draft),
+    }),
+  )
+}
+
+export type AmountGramsSuggestResult = {
+  amountGrams: number | null
+  source: 'parser' | 'product' | 'ai' | null
+}
+
+export function suggestAmountGrams(
+  name: string,
+  amount: string,
+): Promise<AmountGramsSuggestResult> {
+  return requestJson<AmountGramsSuggestResult>('/recipes/amount-grams-suggest', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(draft),
-  })
-}
-
-export function updateRecipe(id: string, draft: RecipeDraft): Promise<Recipe> {
-  return requestJson<Recipe>(`/recipes/${encodeURIComponent(id)}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(draft),
+    body: JSON.stringify({ name, amount }),
   })
 }
 
@@ -68,6 +89,21 @@ export function listIngredientNames(): Promise<string[]> {
 
 export function listUnits(): Promise<string[]> {
   return requestJson<string[]>('/recipes/units')
+}
+
+function normalizeRecipe(recipe: Recipe): Recipe {
+  return {
+    ...recipe,
+    ingredients: recipe.ingredients.map((ingredient) => ({
+      ...ingredient,
+      kcal: ingredient.kcal ?? null,
+      protein: ingredient.protein ?? null,
+      fat: ingredient.fat ?? null,
+      carbs: ingredient.carbs ?? null,
+      nutritionSource: ingredient.nutritionSource ?? null,
+      amountGrams: ingredient.amountGrams ?? null,
+    })),
+  }
 }
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
