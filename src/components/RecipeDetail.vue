@@ -8,6 +8,8 @@ import { deleteConfirmText } from '../recipes/recipe.ts'
 import type { Recipe } from '../recipes/recipe.ts'
 import { getRecipe, RecipesApiError } from '../recipes/recipes-api.ts'
 import { servingsLabel, timeLabel } from '../recipes/recipe-list.ts'
+import { recipeNutritionView } from '../recipes/recipe-nutrition.ts'
+import SourceBadge from './ui/SourceBadge.vue'
 import UiButton from './ui/UiButton.vue'
 import UiConfirmDialog from './ui/UiConfirmDialog.vue'
 import UiIngredientRow from './ui/UiIngredientRow.vue'
@@ -33,6 +35,9 @@ const time = computed(() => (recipe.value ? timeLabel(recipe.value.minutes) : ''
 const servings = computed(() => (recipe.value ? servingsLabel(recipe.value.servings) : ''))
 const confirmText = computed(() => (recipe.value ? deleteConfirmText(recipe.value.title) : ''))
 const deleteLabel = computed(() => (deleting.value ? 'Удаление…' : 'Удалить рецепт'))
+const nutrition = computed(() =>
+  recipe.value ? recipeNutritionView(recipe.value.ingredients, recipe.value.servings) : null,
+)
 
 watch(
   () => props.id,
@@ -142,6 +147,29 @@ function dialogLayout(layout: AppLayout): 'Stacked' | 'Inline' {
             <span class="recipe-detail__chip recipe-detail__chip--servings">{{ servings }}</span>
           </div>
         </section>
+        <section
+          v-if="nutrition"
+          class="recipe-detail__nutrition"
+          :class="`recipe-detail__nutrition--${layout}`"
+        >
+          <div class="recipe-detail__nutrition-head">
+            <h2 class="recipe-detail__heading">Питательность</h2>
+            <SourceBadge v-if="nutrition.badge" :source="nutrition.badge" />
+          </div>
+          <div class="recipe-detail__totals">
+            <div class="recipe-detail__total recipe-detail__total--dish">
+              <span class="recipe-detail__total-label">На блюдо</span>
+              <span class="recipe-detail__total-kcal">{{ nutrition.dishKcal }}</span>
+              <span class="recipe-detail__total-macros">{{ nutrition.dishMacros }}</span>
+            </div>
+            <div class="recipe-detail__total recipe-detail__total--portion">
+              <span class="recipe-detail__total-label">На порцию</span>
+              <span class="recipe-detail__total-kcal">{{ nutrition.portionKcal }}</span>
+              <span class="recipe-detail__total-macros">{{ nutrition.portionMacros }}</span>
+            </div>
+          </div>
+          <p class="recipe-detail__nutrition-note">{{ nutrition.note }}</p>
+        </section>
         <div
           class="recipe-detail__columns"
           :class="{ 'recipe-detail__columns--split': columns(layout) }"
@@ -244,7 +272,8 @@ function dialogLayout(layout: AppLayout): 'Stacked' | 'Inline' {
   gap: var(--space-20);
 }
 .recipe-detail__hero,
-.recipe-detail__section {
+.recipe-detail__section,
+.recipe-detail__nutrition {
   display: flex;
   flex-direction: column;
   gap: var(--space-12);
@@ -263,10 +292,13 @@ function dialogLayout(layout: AppLayout): 'Stacked' | 'Inline' {
   padding: var(--space-24);
 }
 .recipe-detail--phone .recipe-detail__section,
-.recipe-detail--tablet .recipe-detail__section {
+.recipe-detail--tablet .recipe-detail__section,
+.recipe-detail__nutrition--phone,
+.recipe-detail__nutrition--tablet {
   padding: var(--space-16);
 }
-.recipe-detail--desktop .recipe-detail__section {
+.recipe-detail--desktop .recipe-detail__section,
+.recipe-detail__nutrition--desktop {
   padding: var(--space-20);
 }
 
@@ -313,6 +345,53 @@ function dialogLayout(layout: AppLayout): 'Stacked' | 'Inline' {
 .recipe-detail__chip--servings {
   background: var(--editor-bg-muted);
   color: var(--editor-text-secondary);
+}
+
+.recipe-detail__nutrition-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+}
+.recipe-detail__totals {
+  display: flex;
+  gap: var(--space-12);
+}
+.recipe-detail__total {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-12);
+  border-radius: var(--radius-8);
+}
+.recipe-detail__total--dish {
+  background: var(--editor-bg-field);
+}
+.recipe-detail__total--portion {
+  background: var(--editor-bg-accent-soft);
+}
+.recipe-detail__total-label,
+.recipe-detail__total-macros,
+.recipe-detail__nutrition-note {
+  font-size: var(--text-meta-size);
+  font-weight: var(--text-meta-weight);
+  line-height: var(--text-meta-line);
+}
+.recipe-detail__total-label,
+.recipe-detail__total-macros {
+  color: var(--editor-text-secondary);
+}
+.recipe-detail__total-kcal {
+  font-size: var(--text-title-size);
+  font-weight: var(--text-title-weight);
+  line-height: var(--text-title-line);
+  color: var(--editor-text-primary);
+}
+.recipe-detail__nutrition-note {
+  margin: 0;
+  color: var(--editor-text-placeholder);
 }
 
 .recipe-detail__columns {
