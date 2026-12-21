@@ -58,6 +58,26 @@ describe('partitionIngredientsForEnrichment', () => {
     if (omitted[0]!.kind === 'kept') {
       assert.equal(omitted[0].ingredient.kcal, 60)
       assert.equal(omitted[0].ingredient.amountGrams, 200)
+      assert.equal(omitted[0].ingredient.nutritionSource, 'manual')
+    }
+
+    const referenced: Ingredient[] = [
+      {
+        ...existing[0]!,
+        kcal: 52,
+        protein: 2.8,
+        fat: 2.5,
+        carbs: 4.7,
+        nutritionSource: 'reference_ru',
+      },
+    ]
+    const keptReference = partitionIngredientsForEnrichment(referenced, [
+      { id: 'i1', name: 'Молоко', amount: '250 мл' },
+    ])
+    assert.equal(keptReference[0]!.kind, 'kept')
+    if (keptReference[0]!.kind === 'kept') {
+      assert.equal(keptReference[0].ingredient.nutritionSource, 'reference_ru')
+      assert.equal(keptReference[0].ingredient.kcal, 52)
     }
 
     const updated = partitionIngredientsForEnrichment(withMacros, [

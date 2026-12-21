@@ -5,7 +5,9 @@ import {
   type EnrichedIngredient,
   type IngredientAiRunRecord,
 } from '../ingredient-ai/ingredient-enrichment'
+import { NutritionAutofillService } from '../nutrition/nutrition-autofill'
 import { partitionIngredientsForEnrichment } from './ingredient-partition'
+import { normalizeIngredientName } from './recipe-amount'
 import {
   createRecipe,
   normalizeIngredient,
@@ -27,6 +29,7 @@ export class RecipesService {
   constructor(
     @Inject(RECIPES_STORE) private readonly store: RecipesStore,
     private readonly enrichment: IngredientEnrichmentService,
+    private readonly autofill: NutritionAutofillService,
   ) {}
 
   list(raw: Record<string, string | undefined>): Promise<RecipeListPage> {
@@ -52,7 +55,11 @@ export class RecipesService {
       },
       id,
     )
-    const saved = await this.store.insert(recipe)
+    const filled = {
+      ...recipe,
+      ingredients: await this.fillIngredientNutrition(recipe.ingredients),
+    }
+    const saved = await this.store.insert(filled)
     if (applied.run) {
       await this.store.insertAiRun(applied.run)
     }
@@ -65,12 +72,17 @@ export class RecipesService {
       throw notFound('Рецепт не найден')
     }
     const draft = parseRecipeDraft(body)
-    const applied = await this.applyEnrichment(id, existing.ingredients, draft.ingredients)
+    const ingredients = restoreKeptNutritionSources(existing.ingredients, draft.ingredients)
+    const applied = await this.applyEnrichment(id, existing.ingredients, ingredients)
     const updated = updateRecipeFromDraft(existing, {
       ...draft,
       ingredients: applied.ingredients,
     })
-    const saved = await this.store.replace(id, updated)
+    const filled = {
+      ...updated,
+      ingredients: await this.fillIngredientNutrition(updated.ingredients),
+    }
+    const saved = await this.store.replace(id, filled)
     if (!saved) {
       throw notFound('Рецепт не найден')
     }
@@ -150,4 +162,40 @@ export class RecipesService {
 
     return { ingredients, run: enriched.run }
   }
+
+  private async fillIngredientNutrition(ingredients: readonly Ingredient[]): Promise<Ingredient[]> {
+    const filled: Ingredient[] = []
+    for (const ingredient of ingredients) {
+      filled.push(await this.autofill.fillIngredient(ingredient))
+    }
+    return filled
+  }
+}
+
+function restoreKeptNutritionSources(
+  existing: readonly Ingredient[],
+  draft: readonly Ingredient[],
+): Ingredient[] {
+  const byId = new Map(existing.map((ingredient) => [ingredient.id, ingredient]))
+  return draft.map((item) => {
+    const previous = byId.get(item.id)
+    if (!previous) return item
+    if (normalizeIngredientName(previous.name) !== normalizeIngredientName(item.name)) {
+      return item
+    }
+    if (!sameIngredientMacros(previous, item)) return item
+    if (previous.nutritionSource === 'reference_ru' || previous.nutritionSource === 'ai') {
+      return { ...item, nutritionSource: previous.nutritionSource }
+    }
+    return item
+  })
+}
+
+function sameIngredientMacros(left: Ingredient, right: Ingredient): boolean {
+  return (
+    (left.kcal ?? null) === (right.kcal ?? null) &&
+    (left.protein ?? null) === (right.protein ?? null) &&
+    (left.fat ?? null) === (right.fat ?? null) &&
+    (left.carbs ?? null) === (right.carbs ?? null)
+  )
 }
