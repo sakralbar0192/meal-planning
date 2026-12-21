@@ -15,6 +15,7 @@
 | t2.5a | product-nutrition           | shipped | T2.5a · https://github.com/sakralbar0192/meal-planning/pull/21 |
 | t2.5b | ingredient-recipe-nutrition | shipped | T2.5b · https://github.com/sakralbar0192/meal-planning/pull/22 |
 | t3.1  | family-norms-slots          | shipped | T3.1 · https://github.com/sakralbar0192/meal-planning/pull/23  |
+| t3.2  | family-member-api           | shipped | T3.2 · https://github.com/sakralbar0192/meal-planning/pull/24  |
 
 Добавляйте следующие строки по мере планирования эпика, например:
 
