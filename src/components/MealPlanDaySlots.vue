@@ -1,15 +1,22 @@
 <script setup lang="ts">
+import type { FamilyMember } from '../family/family.ts'
 import {
   entriesForSlot,
   MEAL_SLOT_LABELS,
   MEAL_SLOTS,
   type MealPlanEntry,
   type MealSlot,
+  type ServingMode,
 } from '../meal-plan/meal-plan.ts'
+import {
+  slotGoalsLine,
+  slotHasEatersMain,
+  type SlotServingNutrition,
+} from '../meal-plan/slot-serving.ts'
 import MealPlanSlotEntries from './MealPlanSlotEntries.vue'
 import UiTextButton from './ui/UiTextButton.vue'
 
-defineProps<{
+const props = defineProps<{
   selectedDate: string
   selectedEditable: boolean
   dayEntries: MealPlanEntry[]
@@ -17,6 +24,9 @@ defineProps<{
   busyEntryId: string
   dragEntryId: string
   mutating: boolean
+  showSlotGoals: boolean
+  familyMembers: FamilyMember[]
+  nutrition: SlotServingNutrition
 }>()
 
 const emit = defineEmits<{
@@ -26,6 +36,8 @@ const emit = defineEmits<{
   'slot-drop': [event: DragEvent, date: string, slot: MealSlot]
   remove: [id: string, date: string]
   'toggle-role': [entry: MealPlanEntry]
+  'set-serving-mode': [entry: MealPlanEntry, mode: ServingMode]
+  'toggle-eater': [entry: MealPlanEntry, memberId: string]
   'entry-dragstart': [event: DragEvent, entry: MealPlanEntry, date: string]
   'entry-dragend': []
   'entry-dragover': [event: DragEvent, date: string]
@@ -34,6 +46,17 @@ const emit = defineEmits<{
 
 function slotKey(date: string, slot: MealSlot): string {
   return `${date}:${slot}`
+}
+
+function slotEntries(slot: MealSlot): MealPlanEntry[] {
+  return entriesForSlot(props.dayEntries, props.selectedDate, slot)
+}
+
+function goalsLine(slot: MealSlot): string {
+  if (!props.showSlotGoals) return ''
+  const entries = slotEntries(slot)
+  if (!slotHasEatersMain(entries)) return ''
+  return slotGoalsLine(props.familyMembers, slot)
 }
 </script>
 
@@ -57,15 +80,21 @@ function slotKey(date: string, slot: MealSlot): string {
           + Добавить
         </UiTextButton>
       </div>
+      <p v-if="goalsLine(slot)" class="meal-plan__slot-goals">{{ goalsLine(slot) }}</p>
       <MealPlanSlotEntries
-        :entries="entriesForSlot(dayEntries, selectedDate, slot)"
+        :entries="slotEntries(slot)"
         :editable="selectedEditable"
         :mutating="mutating"
         :busy-entry-id="busyEntryId"
         :drag-entry-id="dragEntryId"
+        :meal-slot="slot"
+        :family-members="familyMembers"
+        :nutrition="nutrition"
         :empty-text="selectedEditable ? 'Пусто' : 'Прошедший день'"
         @remove="emit('remove', $event, selectedDate)"
         @toggle-role="emit('toggle-role', $event)"
+        @set-serving-mode="(entry, mode) => emit('set-serving-mode', entry, mode)"
+        @toggle-eater="(entry, memberId) => emit('toggle-eater', entry, memberId)"
         @entry-dragstart="(event, entry) => emit('entry-dragstart', event, entry, selectedDate)"
         @entry-dragend="emit('entry-dragend')"
         @entry-dragover="emit('entry-dragover', $event, selectedDate)"
@@ -110,6 +139,14 @@ function slotKey(date: string, slot: MealSlot): string {
   font-weight: var(--text-title-weight);
   line-height: var(--text-body-line);
   color: var(--editor-text-primary);
+}
+
+.meal-plan__slot-goals {
+  margin: 0;
+  font-size: var(--text-meta-size);
+  font-weight: var(--text-meta-weight);
+  line-height: var(--text-meta-line);
+  color: var(--editor-text-secondary);
 }
 
 .meal-plan__slot-card--drop {

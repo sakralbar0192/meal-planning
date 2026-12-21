@@ -16,6 +16,7 @@ import {
   isNoOpMealPlanMove,
   isPastDate,
   isProductEntry,
+  isMainEntry,
   isRecipeEntry,
   isWeekPrevDisabled,
   monthGrid,
@@ -26,6 +27,7 @@ import {
   planIsEmpty,
   type MealPlanEntry,
   type MealSlot,
+  type ServingMode,
   WEEKDAY_LABELS,
   weekDates,
   weekRange,
@@ -42,10 +44,18 @@ import {
   setPlanView,
   setSelectedDate,
   updateMealPlanEntryRole,
+  updateMealPlanEntryServing,
 } from '../meal-plan/meal-plan-collection.ts'
+import {
+  loadSlotServingData,
+  slotServingData,
+  slotServingNutrition,
+} from '../meal-plan/slot-serving-data.ts'
+import { defaultEaterIds, nextEaterIds } from '../meal-plan/slot-serving.ts'
 import { productCollection } from '../products/product-collection.ts'
 import MealPlanAddPanel from './MealPlanAddPanel.vue'
 import MealPlanDaySlots from './MealPlanDaySlots.vue'
+import MealPlanSlotPanel from './MealPlanSlotPanel.vue'
 import MealPlanWeekGrid from './MealPlanWeekGrid.vue'
 import UiDragGhost from './ui/UiDragGhost.vue'
 import { type KindTab } from './ui/UiKindTabs.vue'
@@ -78,6 +88,11 @@ const weekDays = computed(() => weekDates(anchor.value))
 const monthCells = computed(() => monthGrid(anchor.value))
 const busyDates = computed(() => datesWithEntries(mealPlanState.entries))
 const dayEntries = computed(() => entriesForDate(mealPlanState.entries, mealPlanState.selectedDate))
+const servingNutrition = computed(() => slotServingNutrition())
+const selectedSlotEntries = computed(() =>
+  entriesForSlot(mealPlanState.entries, mealPlanState.selectedDate, selectedSlot.value),
+)
+const showSlotPanel = computed(() => selectedSlotEntries.value.some((entry) => isMainEntry(entry)))
 const weekEmpty = computed(() => planIsEmpty(mealPlanState.entries))
 const selectedEditable = computed(() => canEditPlanDate(mealPlanState.selectedDate))
 const weekPrevDisabled = computed(
@@ -96,6 +111,7 @@ const isDragging = computed(() =>
 onMounted(() => {
   applyPlanReturnQuery()
   void loadMealPlan().catch(() => undefined)
+  void loadSlotServingData(mealPlanState.entries).catch(() => undefined)
 })
 
 onUnmounted(() => {
@@ -125,6 +141,20 @@ watch(
   },
   () => {
     void loadMealPlan().catch(() => undefined)
+  },
+)
+
+watch(
+  () =>
+    mealPlanState.entries
+      .map((entry) =>
+        entry.kind === 'recipe'
+          ? `r:${entry.recipe.id}`
+          : `p:${entry.product.id}:${entry.quantity}`,
+      )
+      .join('|'),
+  () => {
+    void loadSlotServingData(mealPlanState.entries).catch(() => undefined)
   },
 )
 
@@ -177,6 +207,44 @@ async function toggleEntryRole(entry: MealPlanEntry) {
   busyEntryId.value = entry.id
   try {
     await updateMealPlanEntryRole(entry.id, oppositeRole(entry.role))
+  } catch {
+    /* error in state */
+  } finally {
+    busyEntryId.value = ''
+  }
+}
+
+async function setEntryServingMode(entry: MealPlanEntry, mode: ServingMode) {
+  if (mealPlanState.mutating || !canEditPlanDate(entry.date) || !isMainEntry(entry)) return
+  if (entry.servingMode === mode) return
+  busyEntryId.value = entry.id
+  try {
+    if (mode === 'eaters') {
+      const eaterMemberIds = defaultEaterIds(slotServingData.family)
+      if (eaterMemberIds.length === 0) return
+      await updateMealPlanEntryServing(entry.id, { servingMode: 'eaters', eaterMemberIds })
+    } else {
+      await updateMealPlanEntryServing(entry.id, { servingMode: 'portions' })
+    }
+  } catch {
+    /* error in state */
+  } finally {
+    busyEntryId.value = ''
+  }
+}
+
+async function toggleEntryEater(entry: MealPlanEntry, memberId: string) {
+  if (mealPlanState.mutating || !canEditPlanDate(entry.date) || !isMainEntry(entry)) return
+  if (entry.servingMode !== 'eaters') return
+  const eaterMemberIds = nextEaterIds(
+    entry.eaterMemberIds,
+    memberId,
+    slotServingData.family.map((member) => member.id),
+  )
+  if (eaterMemberIds === null) return
+  busyEntryId.value = entry.id
+  try {
+    await updateMealPlanEntryServing(entry.id, { servingMode: 'eaters', eaterMemberIds })
   } catch {
     /* error in state */
   } finally {
@@ -532,7 +600,21 @@ function onEntryDragOver(event: DragEvent, date: string): void {
               @entry-drop="onEntryDrop"
             />
 
+            <MealPlanSlotPanel
+              v-if="showSlotPanel"
+              :selected-date="mealPlanState.selectedDate"
+              :selected-slot="selectedSlot"
+              :editable="selectedEditable"
+              :mutating="mealPlanState.mutating"
+              :busy-entry-id="busyEntryId"
+              :entries="mealPlanState.entries"
+              :family-members="slotServingData.family"
+              :nutrition="servingNutrition"
+              @set-serving-mode="setEntryServingMode"
+              @toggle-eater="toggleEntryEater"
+            />
             <MealPlanAddPanel
+              v-else
               v-model:kind="panelKind"
               v-model:query="panelQuery"
               :selected-date="mealPlanState.selectedDate"
@@ -558,12 +640,17 @@ function onEntryDragOver(event: DragEvent, date: string): void {
             :busy-entry-id="busyEntryId"
             :drag-entry-id="dragEntryId"
             :mutating="mealPlanState.mutating"
+            :show-slot-goals="layout === 'phone'"
+            :family-members="slotServingData.family"
+            :nutrition="servingNutrition"
             @open-add="openAdd"
             @slot-dragover="onSlotDragOver"
             @slot-dragleave="onSlotDragLeave"
             @slot-drop="onSlotDrop"
             @remove="removeEntry"
             @toggle-role="toggleEntryRole"
+            @set-serving-mode="setEntryServingMode"
+            @toggle-eater="toggleEntryEater"
             @entry-dragstart="onSlotEntryDragStart"
             @entry-dragend="onEntryDragEnd"
             @entry-dragover="onEntryDragOver"

@@ -53,6 +53,7 @@ const emit = defineEmits<{
         ×
       </button>
     </div>
+    <slot />
     <UiTextButton
       v-if="showRoleToggle"
       class="slot-entries__role"
