@@ -1,4 +1,10 @@
-import type { Product, ProductDraft, ProductListPage, ProductListParams } from './product.ts'
+import type {
+  Product,
+  ProductDraft,
+  ProductListPage,
+  ProductListParams,
+  ProductPatch,
+} from './product.ts'
 
 export class ProductsApiError extends Error {
   readonly status: number
@@ -29,6 +35,14 @@ export function createProduct(draft: ProductDraft): Promise<Product> {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(draft),
+  })
+}
+
+export function updateProduct(id: string, patch: ProductPatch): Promise<Product> {
+  return requestJson<Product>(`/products/${id}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch),
   })
 }
 
