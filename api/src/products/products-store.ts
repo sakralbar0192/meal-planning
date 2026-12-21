@@ -21,6 +21,7 @@ export type ProductListPage = {
 export interface ProductsStore {
   list(query: ProductListQuery): Promise<ProductListPage>
   findById(id: string): Promise<Product | undefined>
+  findTypicalPieceGramsByName(name: string): Promise<number | null>
   insert(product: Product): Promise<Product>
   update(id: string, patch: ProductPatch): Promise<Product | undefined>
   remove(id: string): Promise<boolean>
