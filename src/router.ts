@@ -1,4 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import FamilyListPage from './components/FamilyListPage.vue'
+import FamilyMemberPage from './components/FamilyMemberPage.vue'
 import MealPlanAddPage from './components/MealPlanAddPage.vue'
 import MealPlanPage from './components/MealPlanPage.vue'
 import ProductCreatePage from './components/ProductCreatePage.vue'
@@ -30,6 +32,22 @@ export const router = createRouter({
     {
       path: '/shopping',
       component: ShoppingListPage,
+    },
+    {
+      path: '/family',
+      component: FamilyListPage,
+    },
+    {
+      path: '/family/new',
+      name: 'family-new',
+      component: FamilyMemberPage,
+    },
+    {
+      path: '/family/:id',
+      component: FamilyMemberPage,
+      props: (route) => ({
+        id: String(route.params.id),
+      }),
     },
     {
       path: '/recipes/new',

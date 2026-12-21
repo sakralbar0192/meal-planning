@@ -1,7 +1,7 @@
 <script setup lang="ts">
 withDefaults(
   defineProps<{
-    active?: 'recipes' | 'plan' | 'shopping'
+    active?: 'recipes' | 'plan' | 'shopping' | 'family'
   }>(),
   {
     active: 'recipes',
@@ -31,6 +31,13 @@ withDefaults(
       to="/shopping"
     >
       Покупки
+    </router-link>
+    <router-link
+      class="ui-tab-bar__item"
+      :class="{ 'ui-tab-bar__item--active': active === 'family' }"
+      to="/family"
+    >
+      Семья
     </router-link>
   </nav>
 </template>
