@@ -39,6 +39,47 @@ describe('partitionIngredientsForEnrichment', () => {
     assert.equal(slots[1]!.kind, 'kept')
   })
 
+  it('keeps previous macros when draft omits nutrition and updates when provided', () => {
+    const withMacros: Ingredient[] = [
+      {
+        ...existing[0]!,
+        kcal: 60,
+        protein: 3,
+        fat: 3,
+        carbs: 4,
+        nutritionSource: 'manual',
+        amountGrams: 200,
+      },
+    ]
+    const omitted = partitionIngredientsForEnrichment(withMacros, [
+      { id: 'i1', name: 'Молоко', amount: '250 мл' },
+    ])
+    assert.equal(omitted[0]!.kind, 'kept')
+    if (omitted[0]!.kind === 'kept') {
+      assert.equal(omitted[0].ingredient.kcal, 60)
+      assert.equal(omitted[0].ingredient.amountGrams, 200)
+    }
+
+    const updated = partitionIngredientsForEnrichment(withMacros, [
+      {
+        id: 'i1',
+        name: 'Молоко',
+        amount: '250 мл',
+        kcal: 42,
+        protein: 3,
+        fat: 1,
+        carbs: 5,
+        amountGrams: 250,
+      },
+    ])
+    assert.equal(updated[0]!.kind, 'kept')
+    if (updated[0]!.kind === 'kept') {
+      assert.equal(updated[0].ingredient.kcal, 42)
+      assert.equal(updated[0].ingredient.amountGrams, 250)
+      assert.equal(updated[0].ingredient.nutritionSource, 'manual')
+    }
+  })
+
   it('marks renamed and new ingredients for enrichment', () => {
     const slots = partitionIngredientsForEnrichment(existing, [
       { id: 'i1', name: 'Сливки', amount: '200 мл' },

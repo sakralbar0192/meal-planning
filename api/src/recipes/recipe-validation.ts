@@ -1,5 +1,7 @@
 import { badRequest } from '../common/api-error'
 import { DEFAULT_INGREDIENT_CATEGORY } from '../ingredient-ai/ingredient-categories'
+import { manualSourceIfMacros } from '../nutrition/nutrition'
+import { parseOptionalAmountGrams, parseOptionalMacro } from '../nutrition/nutrition-parse'
 import type { Ingredient, RecipeDraft, Step } from './recipe'
 
 const MIN_SERVINGS = 1
@@ -90,8 +92,30 @@ function parseIngredient(value: unknown, index: number): Ingredient {
   const name = requireString(value.name, 'Введите ингредиент')
   const amount = requireString(value.amount, 'Укажите количество')
   const id = optionalId(value.id)
+  const ingredient: Ingredient = {
+    id,
+    name,
+    amount,
+    category: DEFAULT_INGREDIENT_CATEGORY,
+  }
   // category / ai metadata задаёт сервер при enrichment; клиентское значение игнорируем
-  return { id, name, amount, category: DEFAULT_INGREDIENT_CATEGORY }
+  const macrosProvided = 'kcal' in value || 'protein' in value || 'fat' in value || 'carbs' in value
+  if (macrosProvided) {
+    ingredient.kcal = 'kcal' in value ? parseOptionalMacro(value.kcal, 'Калории') : null
+    ingredient.protein = 'protein' in value ? parseOptionalMacro(value.protein, 'Белки') : null
+    ingredient.fat = 'fat' in value ? parseOptionalMacro(value.fat, 'Жиры') : null
+    ingredient.carbs = 'carbs' in value ? parseOptionalMacro(value.carbs, 'Углеводы') : null
+    ingredient.nutritionSource = manualSourceIfMacros({
+      kcal: ingredient.kcal,
+      protein: ingredient.protein,
+      fat: ingredient.fat,
+      carbs: ingredient.carbs,
+    })
+  }
+  if ('amountGrams' in value) {
+    ingredient.amountGrams = parseOptionalAmountGrams(value.amountGrams)
+  }
+  return ingredient
 }
 
 function requireSteps(value: unknown): Step[] {

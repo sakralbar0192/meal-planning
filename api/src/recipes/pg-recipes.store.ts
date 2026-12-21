@@ -3,6 +3,7 @@ import type { PoolClient } from 'pg'
 import { Database } from '../db/database'
 import { DEFAULT_INGREDIENT_CATEGORY } from '../ingredient-ai/ingredient-categories'
 import type { IngredientAiRunRecord } from '../ingredient-ai/ingredient-enrichment'
+import { isNutritionSource, type NutritionSource } from '../nutrition/nutrition'
 import { extractUnit } from './recipe-amount'
 import { copyRecipe, type Ingredient, type Recipe, type Step } from './recipe'
 import type { RecipeListPage, RecipeListQuery, RecipesStore } from './recipes-store'
@@ -25,6 +26,12 @@ type IngredientRow = {
   name_original: string | null
   ai_run_id: string | null
   position: number
+  kcal: number | string | null
+  protein: number | string | null
+  fat: number | string | null
+  carbs: number | string | null
+  nutrition_source: string | null
+  amount_grams: number | string | null
 }
 
 type StepRow = {
@@ -273,8 +280,9 @@ export class PgRecipesStore implements RecipesStore, OnModuleInit {
     for (const [index, ingredient] of recipe.ingredients.entries()) {
       await client.query(
         `INSERT INTO recipe_ingredients
-           (id, recipe_id, name, amount, category, name_original, ai_run_id, position)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+           (id, recipe_id, name, amount, category, name_original, ai_run_id, position,
+            kcal, protein, fat, carbs, nutrition_source, amount_grams)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
         [
           ingredient.id,
           recipe.id,
@@ -284,6 +292,12 @@ export class PgRecipesStore implements RecipesStore, OnModuleInit {
           ingredient.nameOriginal ?? null,
           ingredient.aiRunId ?? null,
           index,
+          ingredient.kcal ?? null,
+          ingredient.protein ?? null,
+          ingredient.fat ?? null,
+          ingredient.carbs ?? null,
+          ingredient.nutritionSource ?? null,
+          ingredient.amountGrams ?? null,
         ],
       )
     }
@@ -301,7 +315,8 @@ export class PgRecipesStore implements RecipesStore, OnModuleInit {
     stepsByRecipe: Map<string, Step[]>
   }> {
     const ingredientsResult = await this.database.pool.query<IngredientRow>(
-      `SELECT id, recipe_id, name, amount, category, name_original, ai_run_id, position
+      `SELECT id, recipe_id, name, amount, category, name_original, ai_run_id, position,
+              kcal, protein, fat, carbs, nutrition_source, amount_grams
        FROM recipe_ingredients
        WHERE recipe_id = ANY($1::text[])
        ORDER BY recipe_id ASC, position ASC`,
@@ -325,6 +340,12 @@ export class PgRecipesStore implements RecipesStore, OnModuleInit {
         category: row.category || DEFAULT_INGREDIENT_CATEGORY,
         nameOriginal: row.name_original,
         aiRunId: row.ai_run_id,
+        kcal: parseOptionalMacro(row.kcal),
+        protein: parseOptionalMacro(row.protein),
+        fat: parseOptionalMacro(row.fat),
+        carbs: parseOptionalMacro(row.carbs),
+        nutritionSource: parseNutritionSource(row.nutrition_source),
+        amountGrams: parseOptionalAmountGrams(row.amount_grams),
       })
       ingredientsByRecipe.set(row.recipe_id, list)
     }
@@ -354,4 +375,30 @@ export class PgRecipesStore implements RecipesStore, OnModuleInit {
       steps: steps.map((step) => ({ ...step })),
     }
   }
+}
+
+function parseOptionalMacro(value: number | string | null): number | null {
+  if (value === null) return null
+  const parsed = typeof value === 'number' ? value : Number(value)
+  if (parsed < 0 || !Number.isFinite(parsed)) {
+    throw new Error('Некорректное значение КБЖУ ингредиента')
+  }
+  return parsed
+}
+
+function parseOptionalAmountGrams(value: number | string | null): number | null {
+  if (value === null) return null
+  const parsed = typeof value === 'number' ? value : Number(value)
+  if (!(parsed > 0) || !Number.isFinite(parsed)) {
+    throw new Error('Некорректный amount_grams')
+  }
+  return parsed
+}
+
+function parseNutritionSource(value: string | null): NutritionSource | null {
+  if (value === null) return null
+  if (!isNutritionSource(value)) {
+    throw new Error('Некорректный nutrition_source ингредиента')
+  }
+  return value
 }

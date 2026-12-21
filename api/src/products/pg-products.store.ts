@@ -1,8 +1,12 @@
 import { Injectable } from '@nestjs/common'
 import { Database } from '../db/database'
 import { isProductUnit } from '../meal-plan/meal-plan'
+import { isNutritionBasis, isNutritionSource } from '../nutrition/nutrition'
 import { copyProduct, type Product, type ProductOwner, type ProductPatch } from './product'
 import type { ProductListPage, ProductListQuery, ProductsStore } from './products-store'
+
+const PRODUCT_COLUMNS = `id, name, brand, owner, default_unit, typical_piece_grams,
+  kcal, protein, fat, carbs, nutrition_basis, nutrition_basis_grams, nutrition_source`
 
 type ProductRow = {
   id: string
@@ -11,6 +15,13 @@ type ProductRow = {
   owner: string
   default_unit: string
   typical_piece_grams: number | string | null
+  kcal: number | string | null
+  protein: number | string | null
+  fat: number | string | null
+  carbs: number | string | null
+  nutrition_basis: string | null
+  nutrition_basis_grams: number | string | null
+  nutrition_source: string | null
 }
 
 @Injectable()
@@ -47,7 +58,7 @@ export class PgProductsStore implements ProductsStore {
     const limitIndex = params.length + 1
     const offsetIndex = params.length + 2
     const result = await this.database.pool.query<ProductRow>(
-      `SELECT id, name, brand, owner, default_unit, typical_piece_grams
+      `SELECT ${PRODUCT_COLUMNS}
        FROM products
        ${where}
        ORDER BY name ASC
@@ -65,7 +76,7 @@ export class PgProductsStore implements ProductsStore {
 
   async findById(id: string): Promise<Product | undefined> {
     const result = await this.database.pool.query<ProductRow>(
-      `SELECT id, name, brand, owner, default_unit, typical_piece_grams
+      `SELECT ${PRODUCT_COLUMNS}
        FROM products
        WHERE id = $1`,
       [id],
@@ -76,8 +87,11 @@ export class PgProductsStore implements ProductsStore {
 
   async insert(product: Product): Promise<Product> {
     await this.database.pool.query(
-      `INSERT INTO products (id, name, brand, owner, default_unit, typical_piece_grams)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
+      `INSERT INTO products (
+         id, name, brand, owner, default_unit, typical_piece_grams,
+         kcal, protein, fat, carbs, nutrition_basis, nutrition_basis_grams, nutrition_source
+       )
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
       [
         product.id,
         product.name,
@@ -85,6 +99,13 @@ export class PgProductsStore implements ProductsStore {
         product.owner,
         product.defaultUnit,
         product.typicalPieceGrams,
+        product.kcal,
+        product.protein,
+        product.fat,
+        product.carbs,
+        product.nutritionBasis,
+        product.nutritionBasisGrams,
+        product.nutritionSource,
       ],
     )
     return copyProduct(product)
@@ -109,6 +130,34 @@ export class PgProductsStore implements ProductsStore {
       params.push(patch.typicalPieceGrams)
       sets.push(`typical_piece_grams = $${params.length}`)
     }
+    if (patch.kcal !== undefined) {
+      params.push(patch.kcal)
+      sets.push(`kcal = $${params.length}`)
+    }
+    if (patch.protein !== undefined) {
+      params.push(patch.protein)
+      sets.push(`protein = $${params.length}`)
+    }
+    if (patch.fat !== undefined) {
+      params.push(patch.fat)
+      sets.push(`fat = $${params.length}`)
+    }
+    if (patch.carbs !== undefined) {
+      params.push(patch.carbs)
+      sets.push(`carbs = $${params.length}`)
+    }
+    if (patch.nutritionBasis !== undefined) {
+      params.push(patch.nutritionBasis)
+      sets.push(`nutrition_basis = $${params.length}`)
+    }
+    if (patch.nutritionBasisGrams !== undefined) {
+      params.push(patch.nutritionBasisGrams)
+      sets.push(`nutrition_basis_grams = $${params.length}`)
+    }
+    if (patch.nutritionSource !== undefined) {
+      params.push(patch.nutritionSource)
+      sets.push(`nutrition_source = $${params.length}`)
+    }
 
     if (sets.length === 0) {
       return this.findById(id)
@@ -118,7 +167,7 @@ export class PgProductsStore implements ProductsStore {
       `UPDATE products
        SET ${sets.join(', ')}
        WHERE id = $1 AND owner = 'user'
-       RETURNING id, name, brand, owner, default_unit, typical_piece_grams`,
+       RETURNING ${PRODUCT_COLUMNS}`,
       params,
     )
     const row = result.rows[0]
@@ -137,22 +186,59 @@ export class PgProductsStore implements ProductsStore {
     if ((row.owner !== 'system' && row.owner !== 'user') || !isProductUnit(row.default_unit)) {
       throw new Error(`Некорректный продукт ${row.id}`)
     }
+    const nutritionBasis =
+      row.nutrition_basis === null
+        ? null
+        : isNutritionBasis(row.nutrition_basis)
+          ? row.nutrition_basis
+          : null
+    if (row.nutrition_basis !== null && nutritionBasis === null) {
+      throw new Error(`Некорректный nutrition_basis у продукта ${row.id}`)
+    }
+    const nutritionSource =
+      row.nutrition_source === null
+        ? null
+        : isNutritionSource(row.nutrition_source)
+          ? row.nutrition_source
+          : null
+    if (row.nutrition_source !== null && nutritionSource === null) {
+      throw new Error(`Некорректный nutrition_source у продукта ${row.id}`)
+    }
     return {
       id: row.id,
       name: row.name,
       brand: row.brand,
       owner: row.owner as ProductOwner,
       defaultUnit: row.default_unit,
-      typicalPieceGrams: parseOptionalGrams(row.typical_piece_grams),
+      typicalPieceGrams: parseOptionalPositive(row.typical_piece_grams, 'typical_piece_grams'),
+      kcal: parseOptionalNonNegative(row.kcal, 'kcal'),
+      protein: parseOptionalNonNegative(row.protein, 'protein'),
+      fat: parseOptionalNonNegative(row.fat, 'fat'),
+      carbs: parseOptionalNonNegative(row.carbs, 'carbs'),
+      nutritionBasis,
+      nutritionBasisGrams: parseOptionalPositive(
+        row.nutrition_basis_grams,
+        'nutrition_basis_grams',
+      ),
+      nutritionSource,
     }
   }
 }
 
-function parseOptionalGrams(value: number | string | null): number | null {
+function parseOptionalPositive(value: number | string | null, field: string): number | null {
   if (value === null) return null
-  const grams = typeof value === 'number' ? value : Number(value)
-  if (!(grams > 0) || !Number.isFinite(grams)) {
-    throw new Error('Некорректный typical_piece_grams')
+  const parsed = typeof value === 'number' ? value : Number(value)
+  if (!(parsed > 0) || !Number.isFinite(parsed)) {
+    throw new Error(`Некорректный ${field}`)
   }
-  return grams
+  return parsed
+}
+
+function parseOptionalNonNegative(value: number | string | null, field: string): number | null {
+  if (value === null) return null
+  const parsed = typeof value === 'number' ? value : Number(value)
+  if (parsed < 0 || !Number.isFinite(parsed)) {
+    throw new Error(`Некорректный ${field}`)
+  }
+  return parsed
 }
