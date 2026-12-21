@@ -13,5 +13,6 @@ import { PRODUCTS_STORE } from './products-store'
     PgProductsStore,
     { provide: PRODUCTS_STORE, useExisting: PgProductsStore },
   ],
+  exports: [PRODUCTS_STORE],
 })
 export class ProductsModule {}

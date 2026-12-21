@@ -116,6 +116,31 @@ describe('RecipesService nutrition autofill', () => {
     }
   })
 
+  it('keeps client amountGrams on recipe save', async () => {
+    const previous = process.env.GIGACHAT_CREDENTIALS
+    delete process.env.GIGACHAT_CREDENTIALS
+    try {
+      const service = serviceWithAi(async () => null)
+      const created = await service.create(recipeDraft('Помидоры', { amountGrams: 180 }))
+      assert.equal(created.ingredients[0]?.amountGrams, 180)
+
+      const updated = await service.update(created.id, {
+        title: created.title,
+        minutes: created.minutes,
+        servings: created.servings,
+        ingredients: created.ingredients.map((ingredient) => ({
+          ...ingredient,
+          amountGrams: 90,
+        })),
+        steps: created.steps,
+      })
+      assert.equal(updated.ingredients[0]?.amountGrams, 90)
+    } finally {
+      if (previous === undefined) delete process.env.GIGACHAT_CREDENTIALS
+      else process.env.GIGACHAT_CREDENTIALS = previous
+    }
+  })
+
   it('falls back to AI when the catalog misses the name', async () => {
     const previous = process.env.GIGACHAT_CREDENTIALS
     delete process.env.GIGACHAT_CREDENTIALS

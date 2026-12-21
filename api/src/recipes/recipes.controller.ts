@@ -1,11 +1,18 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common'
+import {
+  AmountGramsSuggestService,
+  type AmountGramsSuggestResult,
+} from '../nutrition/amount-grams-suggest'
 import type { Recipe } from './recipe'
 import type { RecipeListPage } from './recipes-store'
 import { RecipesService } from './recipes.service'
 
 @Controller('recipes')
 export class RecipesController {
-  constructor(private readonly recipes: RecipesService) {}
+  constructor(
+    private readonly recipes: RecipesService,
+    private readonly amountGrams: AmountGramsSuggestService,
+  ) {}
 
   @Get()
   list(
@@ -29,6 +36,12 @@ export class RecipesController {
   @Get(':id')
   get(@Param('id') id: string): Promise<Recipe> {
     return this.recipes.get(id)
+  }
+
+  @Post('amount-grams-suggest')
+  @HttpCode(200)
+  suggestAmountGrams(@Body() body: unknown): Promise<AmountGramsSuggestResult> {
+    return this.amountGrams.suggest(body)
   }
 
   @Post()
