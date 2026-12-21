@@ -3,13 +3,11 @@ import { computed } from 'vue'
 import {
   canToggleEntryRole,
   entryLineLabel,
-  entryTitle,
   partitionSlotEntries,
-  roleToggleLabel,
   slotShowsRoleBlocks,
   type MealPlanEntry,
 } from '../meal-plan/meal-plan.ts'
-import UiTextButton from './ui/UiTextButton.vue'
+import MealPlanSlotEntryRow from './MealPlanSlotEntryRow.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -66,87 +64,48 @@ function showRoleToggle(entry: MealPlanEntry): boolean {
       :class="{ 'slot-entries__block--compact': compact }"
     >
       <p class="slot-entries__block-label">{{ block.label }}</p>
-      <div
+      <MealPlanSlotEntryRow
         v-for="entry in block.entries"
         :key="entry.id"
-        class="slot-entries__item"
-        :class="{
-          'slot-entries__item--compact': compact,
-          'slot-entries__item--dragging': dragEntryId === entry.id,
-        }"
-      >
-        <div
-          class="slot-entries__row"
-          :draggable="editable && !mutating"
-          @dragstart="emit('entry-dragstart', $event, entry)"
-          @dragend="emit('entry-dragend')"
-          @dragover="emit('entry-dragover', $event)"
-          @drop="emit('entry-drop', $event, entry.id)"
-        >
-          <span class="slot-entries__title" :title="entryTitle(entry)">{{ lineLabel(entry) }}</span>
-          <button
-            v-if="editable"
-            class="slot-entries__remove"
-            type="button"
-            aria-label="Убрать"
-            :disabled="mutating || busyEntryId === entry.id"
-            @click.stop="emit('remove', entry.id)"
-          >
-            ×
-          </button>
-        </div>
-        <UiTextButton
-          v-if="showRoleToggle(entry)"
-          class="slot-entries__role"
-          :disabled="mutating || busyEntryId === entry.id"
-          @click.stop="emit('toggle-role', entry)"
-        >
-          {{ roleToggleLabel(entry.role) }}
-        </UiTextButton>
-      </div>
+        :entry="entry"
+        :label="lineLabel(entry)"
+        :editable="editable"
+        :mutating="mutating"
+        :busy="busyEntryId === entry.id"
+        :dragging="dragEntryId === entry.id"
+        :compact="compact"
+        :flat="false"
+        :show-role-toggle="showRoleToggle(entry)"
+        @remove="emit('remove', entry.id)"
+        @toggle-role="emit('toggle-role', entry)"
+        @entry-dragstart="emit('entry-dragstart', $event, entry)"
+        @entry-dragend="emit('entry-dragend')"
+        @entry-dragover="emit('entry-dragover', $event)"
+        @entry-drop="emit('entry-drop', $event, entry.id)"
+      />
     </div>
   </template>
 
   <template v-else-if="entries.length > 0">
-    <div
+    <MealPlanSlotEntryRow
       v-for="entry in entries"
       :key="entry.id"
-      class="slot-entries__item"
-      :class="{
-        'slot-entries__item--flat': !compact,
-        'slot-entries__item--compact': compact,
-        'slot-entries__item--dragging': dragEntryId === entry.id,
-      }"
-    >
-      <div
-        class="slot-entries__row"
-        :draggable="editable && !mutating"
-        @dragstart="emit('entry-dragstart', $event, entry)"
-        @dragend="emit('entry-dragend')"
-        @dragover="emit('entry-dragover', $event)"
-        @drop="emit('entry-drop', $event, entry.id)"
-      >
-        <span class="slot-entries__title" :title="entryTitle(entry)">{{ lineLabel(entry) }}</span>
-        <button
-          v-if="editable"
-          class="slot-entries__remove"
-          type="button"
-          aria-label="Убрать"
-          :disabled="mutating || busyEntryId === entry.id"
-          @click.stop="emit('remove', entry.id)"
-        >
-          ×
-        </button>
-      </div>
-      <UiTextButton
-        v-if="showRoleToggle(entry)"
-        class="slot-entries__role"
-        :disabled="mutating || busyEntryId === entry.id"
-        @click.stop="emit('toggle-role', entry)"
-      >
-        {{ roleToggleLabel(entry.role) }}
-      </UiTextButton>
-    </div>
+      :entry="entry"
+      :label="lineLabel(entry)"
+      :editable="editable"
+      :mutating="mutating"
+      :busy="busyEntryId === entry.id"
+      :dragging="dragEntryId === entry.id"
+      :compact="compact"
+      :flat="!compact"
+      :show-role-toggle="showRoleToggle(entry)"
+      @remove="emit('remove', entry.id)"
+      @toggle-role="emit('toggle-role', entry)"
+      @entry-dragstart="emit('entry-dragstart', $event, entry)"
+      @entry-dragend="emit('entry-dragend')"
+      @entry-dragover="emit('entry-dragover', $event)"
+      @entry-drop="emit('entry-drop', $event, entry.id)"
+    />
   </template>
 </template>
 
@@ -181,87 +140,5 @@ function showRoleToggle(entry: MealPlanEntry): boolean {
   line-height: var(--text-label-line);
   letter-spacing: var(--text-label-tracking);
   color: var(--editor-text-secondary);
-}
-
-.slot-entries__item {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  min-width: 0;
-}
-
-.slot-entries__item--flat {
-  padding: var(--space-8);
-  border-radius: var(--radius-8);
-  background: var(--editor-bg-field);
-}
-
-.slot-entries__item--dragging {
-  opacity: 0.45;
-}
-
-.slot-entries__row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-8);
-  min-width: 0;
-}
-
-.slot-entries__row[draggable='true'] {
-  cursor: grab;
-}
-
-.slot-entries__title {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  font-size: var(--text-body-size);
-  font-weight: var(--text-title-weight);
-  line-height: var(--text-body-line);
-  color: var(--editor-text-primary);
-}
-
-.slot-entries__item--flat .slot-entries__title {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.slot-entries__item--compact .slot-entries__title {
-  font-size: var(--text-meta-size);
-  font-weight: var(--text-meta-weight);
-  line-height: var(--text-meta-line);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.slot-entries__remove {
-  flex-shrink: 0;
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-4);
-  background: transparent;
-  color: var(--editor-text-secondary);
-  font-size: var(--text-body-size);
-  line-height: 1;
-  cursor: pointer;
-}
-
-.slot-entries__remove:hover:not(:disabled) {
-  color: var(--editor-text-accent);
-}
-
-.slot-entries__remove:disabled {
-  color: var(--editor-text-disabled);
-  cursor: default;
-}
-
-.slot-entries__role {
-  align-self: flex-start;
-  padding: 0;
 }
 </style>
