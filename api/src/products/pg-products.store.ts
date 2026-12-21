@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common'
 import { Database } from '../db/database'
 import { isProductUnit } from '../meal-plan/meal-plan'
 import { isNutritionBasis, isNutritionSource } from '../nutrition/nutrition'
+import { normalizeIngredientName } from '../recipes/recipe-amount'
 import { copyProduct, type Product, type ProductOwner, type ProductPatch } from './product'
 import type { ProductListPage, ProductListQuery, ProductsStore } from './products-store'
 
@@ -83,6 +84,20 @@ export class PgProductsStore implements ProductsStore {
     )
     const row = result.rows[0]
     return row ? this.toProduct(row) : undefined
+  }
+
+  async findTypicalPieceGramsByName(name: string): Promise<number | null> {
+    const result = await this.database.pool.query<ProductRow>(
+      `SELECT ${PRODUCT_COLUMNS}
+       FROM products
+       WHERE typical_piece_grams IS NOT NULL
+       ORDER BY name ASC`,
+    )
+    const normalized = normalizeIngredientName(name)
+    const match = result.rows
+      .map((row) => this.toProduct(row))
+      .find((product) => normalizeIngredientName(product.name) === normalized)
+    return match?.typicalPieceGrams ?? null
   }
 
   async insert(product: Product): Promise<Product> {

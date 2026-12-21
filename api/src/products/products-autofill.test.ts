@@ -19,6 +19,10 @@ class MemoryProductsStore implements ProductsStore {
     return product ? copyProduct(product) : undefined
   }
 
+  async findTypicalPieceGramsByName(): Promise<number | null> {
+    return null
+  }
+
   async insert(product: Product): Promise<Product> {
     this.products.set(product.id, copyProduct(product))
     return copyProduct(product)
