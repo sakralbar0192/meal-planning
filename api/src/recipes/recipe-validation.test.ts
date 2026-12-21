@@ -33,6 +33,43 @@ describe('parseRecipeDraft', () => {
     assert.deepEqual(draft.steps, [{ id: 's1', text: 'Сварить' }])
   })
 
+  it('accepts ingredient macros and amountGrams', () => {
+    const draft = parseRecipeDraft(
+      validDraft({
+        ingredients: [
+          {
+            id: 'i1',
+            name: 'Соль',
+            amount: '5 г',
+            kcal: 0,
+            protein: 0,
+            fat: 0,
+            carbs: 0,
+            amountGrams: 5,
+          },
+        ],
+      }),
+    )
+    assert.equal(draft.ingredients[0]?.kcal, 0)
+    assert.equal(draft.ingredients[0]?.amountGrams, 5)
+    assert.equal(draft.ingredients[0]?.nutritionSource, 'manual')
+  })
+
+  it('rejects non-positive amountGrams', () => {
+    assert.throws(
+      () =>
+        parseRecipeDraft(
+          validDraft({
+            ingredients: [{ id: 'i1', name: 'Соль', amount: '5 г', amountGrams: 0 }],
+          }),
+        ),
+      (error: unknown) =>
+        error instanceof ApiError &&
+        error.code === 'VALIDATION_ERROR' &&
+        error.message === 'Масса в граммах должна быть положительным числом',
+    )
+  })
+
   it('rejects duplicate ingredient ids with VALIDATION_ERROR', () => {
     assert.throws(
       () =>

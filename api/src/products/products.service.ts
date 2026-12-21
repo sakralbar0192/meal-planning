@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { forbidden, notFound } from '../common/api-error'
-import { createProduct, type Product } from './product'
+import { applyProductPatch, createProduct, type Product } from './product'
 import { parseProductListQuery } from './product-list-query'
-import { parseProductDraft, parseProductPatch } from './product-validation'
+import { assertProductNutrition, parseProductDraft, parseProductPatch } from './product-validation'
 import { PRODUCTS_STORE, type ProductListPage, type ProductsStore } from './products-store'
 
 @Injectable()
@@ -30,7 +30,18 @@ export class ProductsService {
   async update(id: string, body: unknown): Promise<Product> {
     const existing = await this.requireOwnProduct(id)
     const patch = parseProductPatch(body)
-    const saved = await this.store.update(existing.id, patch)
+    const next = applyProductPatch(existing, patch)
+    assertProductNutrition(next)
+    const saved = await this.store.update(existing.id, {
+      ...patch,
+      nutritionBasis: next.nutritionBasis ?? undefined,
+      nutritionBasisGrams: next.nutritionBasisGrams,
+      nutritionSource: next.nutritionSource,
+      kcal: next.kcal,
+      protein: next.protein,
+      fat: next.fat,
+      carbs: next.carbs,
+    })
     if (!saved) {
       throw notFound('Продукт не найден')
     }
