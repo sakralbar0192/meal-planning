@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   canEditPlanDate,
+  canEditPlanSlot,
   canToggleEntryRole,
   defaultProductQuantity,
   entryForProductInSlot,
@@ -81,7 +82,7 @@ describe('weekRange and monthRange', () => {
 
 describe('monthGrid', () => {
   it('builds 42 cells and marks in-month days', () => {
-    const today = new Date(2026, 2, 10)
+    const today = new Date('2026-03-10T12:00:00+03:00')
     const cells = monthGrid(new Date(2026, 2, 1), today)
     assert.equal(cells.length, 42)
     assert.equal(cells.filter((cell) => cell.inMonth).length, 31)
@@ -95,13 +96,20 @@ describe('monthGrid', () => {
 })
 
 describe('past date helpers', () => {
-  const today = new Date(2026, 2, 11)
+  const today = new Date('2026-03-11T12:00:00+03:00')
 
   it('marks dates before today as past and not editable', () => {
     assert.equal(isPastDate('2026-03-10', today), true)
     assert.equal(isPastDate('2026-03-11', today), false)
     assert.equal(canEditPlanDate('2026-03-10', today), false)
     assert.equal(canEditPlanDate('2026-03-11', today), true)
+  })
+
+  it('locks only slots whose deadline has passed', () => {
+    const afternoon = new Date('2026-03-11T14:00:00+03:00')
+    assert.equal(canEditPlanSlot('2026-03-11', 'breakfast', afternoon), false)
+    assert.equal(canEditPlanSlot('2026-03-11', 'lunch', afternoon), true)
+    assert.equal(canEditPlanDate('2026-03-11', afternoon), true)
   })
 
   it('disables week prev on the current week and keeps it for future weeks', () => {

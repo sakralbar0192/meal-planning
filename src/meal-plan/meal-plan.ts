@@ -1,3 +1,5 @@
+import { deadlineTodayIso, isSlotPast } from './slot-deadline.ts'
+
 export const MEAL_SLOTS = ['breakfast', 'snack', 'lunch', 'afternoon', 'dinner', 'late'] as const
 
 export type MealSlot = (typeof MEAL_SLOTS)[number]
@@ -270,7 +272,7 @@ export function monthGrid(anchor: Date, today = new Date()): MonthCell[] {
   const month = anchor.getMonth()
   const first = new Date(year, month, 1)
   const start = startOfWeek(first)
-  const todayIso = formatIsoDate(today)
+  const todayIso = deadlineTodayIso(today)
   return Array.from({ length: 42 }, (_, index) => {
     const date = addDays(start, index)
     const iso = formatIsoDate(date)
@@ -335,11 +337,19 @@ export function datesWithEntries(entries: MealPlanEntry[]): Set<string> {
 }
 
 export function isPastDate(isoDate: string, today = new Date()): boolean {
-  return isoDate < formatIsoDate(today)
+  return isoDate < deadlineTodayIso(today)
 }
 
 export function canEditPlanDate(isoDate: string, today = new Date()): boolean {
   return Boolean(parseIsoDate(isoDate)) && !isPastDate(isoDate, today)
+}
+
+export function canEditPlanSlot(isoDate: string, slot: MealSlot, now = new Date()): boolean {
+  return Boolean(parseIsoDate(isoDate)) && !isSlotPast(isoDate, slot, now)
+}
+
+export function firstOpenSlot(isoDate: string, now = new Date()): MealSlot | null {
+  return MEAL_SLOTS.find((slot) => canEditPlanSlot(isoDate, slot, now)) ?? null
 }
 
 export function isWeekPrevDisabled(anchor: Date, today = new Date()): boolean {
