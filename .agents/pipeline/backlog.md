@@ -16,6 +16,8 @@
 | t2.5b | ingredient-recipe-nutrition | shipped | T2.5b · https://github.com/sakralbar0192/meal-planning/pull/22 |
 | t3.1  | family-norms-slots          | shipped | T3.1 · https://github.com/sakralbar0192/meal-planning/pull/23  |
 | t3.2  | family-member-api           | shipped | T3.2 · https://github.com/sakralbar0192/meal-planning/pull/24  |
+| t3.3  | family-ui                   | shipped | T3.3 · https://github.com/sakralbar0192/meal-planning/pull/25  |
+| t4.1  | serving-mode-api            | todo    | T4.1 · режим порций или едоков на основном                     |
 
 Добавляйте следующие строки по мере планирования эпика, например:
 
