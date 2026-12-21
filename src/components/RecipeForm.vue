@@ -47,7 +47,7 @@ const minutes = ref('')
 const ingredients = ref<Ingredient[]>([])
 const steps = ref<Step[]>([])
 const ingredientsForm = ref<{
-  flushForSubmit: () => boolean
+  flushForSubmit: () => boolean | Promise<boolean>
   resetPanel: () => void
   ensureStartAdd: () => void
 } | null>(null)
@@ -152,7 +152,7 @@ function close() {
 async function submit() {
   if (saving.value || loading.value) return
   saveError.value = ''
-  if (ingredientsForm.value?.flushForSubmit() === false) return
+  if ((await ingredientsForm.value?.flushForSubmit()) === false) return
   if (stepsForm.value?.flushForSubmit() === false) return
   submitted.value = true
   if (

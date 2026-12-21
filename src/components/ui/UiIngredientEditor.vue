@@ -1,10 +1,22 @@
 <script setup lang="ts">
-import { computed, ref, useId, watch } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, useId, watch } from 'vue'
+import {
+  badgeSource as productBadgeSource,
+  emptyMacroInputs,
+  MACRO_FIELDS,
+  macroInputsFromMacros,
+  macrosEqual,
+  parseMacroInputs,
+  type MacroInputs,
+  type NutritionMacros,
+  type NutritionSource,
+} from '../../products/product-nutrition.ts'
 import {
   BY_TASTE_AMOUNT,
   UNIT_CATALOG,
   buildIngredient,
   filterSuggestions,
+  formatAmount,
   ingredientNameError,
   ingredientQtyError,
   ingredientUnitError,
@@ -12,7 +24,16 @@ import {
   parseAmount,
   qtySuggestions,
 } from '../../recipes/recipe-form.ts'
-import type { Ingredient } from '../../recipes/recipe.ts'
+import {
+  formatAmountGrams,
+  GRAMS_HINT_BODY,
+  gramsHintTitle,
+  ingredientBadgeSource,
+  parseAmountGramsInput,
+} from '../../recipes/recipe-nutrition.ts'
+import { macrosFromIngredient, type Ingredient } from '../../recipes/recipe.ts'
+import { suggestAmountGrams } from '../../recipes/recipes-api.ts'
+import SourceBadge from './SourceBadge.vue'
 import UiButton from './UiButton.vue'
 
 const props = withDefaults(
@@ -41,39 +62,64 @@ const name = ref('')
 const qty = ref('')
 const unit = ref('')
 const byTaste = ref(false)
+const grams = ref('')
+const gramsManual = ref(false)
+const macros = reactive<MacroInputs>(emptyMacroInputs())
+const savedMacros = ref<NutritionMacros | null>(null)
+const savedSource = ref<NutritionSource | null>(null)
 const submitted = ref(false)
 const nameOpen = ref(false)
 const qtyOpen = ref(false)
 const unitOpen = ref(false)
+const hydrating = ref(false)
 
 const nameId = useId()
 const qtyId = useId()
 const unitId = useId()
+const gramsId = useId()
+
+let suggestTimer: ReturnType<typeof setTimeout> | undefined
+let suggestSequence = 0
+let pendingSuggest: Promise<void> | null = null
 
 watch(
   () => [props.mode, props.ingredient?.id] as const,
   () => {
+    hydrating.value = true
     submitted.value = false
     nameOpen.value = false
     qtyOpen.value = false
     unitOpen.value = false
+    gramsManual.value = false
     if (props.mode === 'edit' && props.ingredient) {
       name.value = props.ingredient.name
       byTaste.value = isByTasteAmount(props.ingredient.amount)
+      savedMacros.value = macrosFromIngredient(props.ingredient)
+      savedSource.value = props.ingredient.nutritionSource ?? null
+      Object.assign(macros, macroInputsFromMacros(savedMacros.value))
+      grams.value = formatAmountGrams(props.ingredient.amountGrams)
+      gramsManual.value = props.ingredient.amountGrams != null
       if (byTaste.value) {
         qty.value = BY_TASTE_AMOUNT
         unit.value = ''
+        hydrating.value = false
         return
       }
       const parts = parseAmount(props.ingredient.amount)
       qty.value = parts.qty
       unit.value = parts.unit
+      hydrating.value = false
       return
     }
     name.value = ''
     qty.value = ''
     unit.value = ''
     byTaste.value = false
+    grams.value = ''
+    Object.assign(macros, emptyMacroInputs())
+    savedMacros.value = null
+    savedSource.value = null
+    hydrating.value = false
   },
   { immediate: true },
 )
@@ -86,6 +132,30 @@ const unitErr = computed(() =>
   submitted.value ? ingredientUnitError(unit.value, byTaste.value) : undefined,
 )
 const confirmLabel = computed(() => (props.mode === 'edit' ? 'Сохранить' : 'Добавить'))
+const amountText = computed(() =>
+  byTaste.value ? BY_TASTE_AMOUNT : formatAmount(qty.value, unit.value),
+)
+const showGrams = computed(
+  () => !byTaste.value && name.value.trim() !== '' && amountText.value !== '',
+)
+const parsedGrams = computed(() => parseAmountGramsInput(grams.value))
+const gramsErr = computed(() => submitted.value && parsedGrams.value === undefined)
+const parsedMacros = computed(() => parseMacroInputs(macros))
+const macrosErr = computed(() => submitted.value && parsedMacros.value === null)
+const sourceBadge = computed(() => {
+  const parsed = parsedMacros.value
+  if (parsed === null) return productBadgeSource('manual')
+  const dirty = savedMacros.value === null || !macrosEqual(parsed, savedMacros.value)
+  return ingredientBadgeSource({
+    dirty,
+    macros: parsed,
+    savedSource: savedSource.value,
+  })
+})
+const hintTitle = computed(() => {
+  if (!showGrams.value || parsedGrams.value === null || parsedGrams.value === undefined) return ''
+  return gramsHintTitle(amountText.value, parsedGrams.value)
+})
 
 const nameMatches = computed(() =>
   nameOpen.value ? filterSuggestions(name.value, props.nameSuggestions) : [],
@@ -95,12 +165,30 @@ const unitMatches = computed(() =>
   unitOpen.value && !byTaste.value ? filterSuggestions(unit.value, props.unitSuggestions) : [],
 )
 
+watch(
+  () => [name.value, amountText.value, byTaste.value, showGrams.value] as const,
+  () => {
+    if (hydrating.value || props.disabled) return
+    gramsManual.value = false
+    scheduleSuggest()
+  },
+)
+
+onMounted(() => {
+  scheduleSuggest()
+})
+
+onUnmounted(() => {
+  if (suggestTimer !== undefined) clearTimeout(suggestTimer)
+})
+
 function applyQty(value: string) {
   qty.value = value
   byTaste.value = isByTasteAmount(value)
   if (byTaste.value) {
     unit.value = ''
     unitOpen.value = false
+    grams.value = ''
   }
 }
 
@@ -130,7 +218,39 @@ function onQtyInput() {
   applyQty(qty.value)
 }
 
-function confirm(): boolean {
+function onGramsInput() {
+  gramsManual.value = true
+}
+
+function scheduleSuggest() {
+  if (suggestTimer !== undefined) clearTimeout(suggestTimer)
+  if (!showGrams.value) {
+    grams.value = ''
+    pendingSuggest = null
+    return
+  }
+  if (gramsManual.value) return
+  suggestTimer = setTimeout(() => {
+    pendingSuggest = requestSuggest()
+  }, 250)
+}
+
+async function requestSuggest() {
+  if (!showGrams.value || gramsManual.value) return
+  const sequence = ++suggestSequence
+  const requestName = name.value.trim()
+  const requestAmount = amountText.value
+  try {
+    const result = await suggestAmountGrams(requestName, requestAmount)
+    if (sequence !== suggestSequence || gramsManual.value) return
+    if (name.value.trim() !== requestName || amountText.value !== requestAmount) return
+    grams.value = formatAmountGrams(result.amountGrams)
+  } catch {
+    if (sequence !== suggestSequence) return
+  }
+}
+
+async function confirm(): Promise<boolean> {
   if (props.disabled) return false
   submitted.value = true
   nameOpen.value = false
@@ -143,12 +263,41 @@ function confirm(): boolean {
   ) {
     return false
   }
+  if (!byTaste.value && !gramsManual.value && showGrams.value && grams.value.trim() === '') {
+    if (suggestTimer !== undefined) {
+      clearTimeout(suggestTimer)
+      suggestTimer = undefined
+    }
+    pendingSuggest = requestSuggest()
+    await pendingSuggest
+  } else if (pendingSuggest) {
+    await pendingSuggest
+  }
+  const nextGrams = byTaste.value ? null : parseAmountGramsInput(grams.value)
+  const nextMacros = parseMacroInputs(macros)
+  if (nextGrams === undefined || nextMacros === null) return false
+  const dirty = savedMacros.value === null || !macrosEqual(nextMacros, savedMacros.value)
+  const nutritionSource = dirty
+    ? nextMacros.kcal !== null ||
+      nextMacros.protein !== null ||
+      nextMacros.fat !== null ||
+      nextMacros.carbs !== null
+      ? 'manual'
+      : null
+    : savedSource.value
   const id = props.mode === 'edit' && props.ingredient ? props.ingredient.id : crypto.randomUUID()
-  emit('save', buildIngredient(name.value, qty.value, unit.value, id, byTaste.value))
+  emit(
+    'save',
+    buildIngredient(name.value, qty.value, unit.value, id, byTaste.value, {
+      ...nextMacros,
+      nutritionSource,
+      amountGrams: nextGrams,
+    }),
+  )
   return true
 }
 
-function flushForSubmit(): boolean {
+async function flushForSubmit(): Promise<boolean> {
   if (props.disabled) return false
   if (
     props.mode === 'add' &&
@@ -323,6 +472,52 @@ defineExpose({ flushForSubmit })
         </p>
       </div>
     </div>
+    <div v-if="showGrams" class="ui-ingredient-editor__grams">
+      <label class="ui-ingredient-editor__card" :for="gramsId">
+        <span class="ui-ingredient-editor__label">В граммах (для расчёта)</span>
+        <input
+          :id="gramsId"
+          v-model="grams"
+          class="ui-ingredient-editor__card-input"
+          type="text"
+          inputmode="decimal"
+          :disabled="disabled"
+          :aria-invalid="gramsErr || undefined"
+          @input="onGramsInput"
+          @keydown.enter.prevent="confirm"
+        />
+      </label>
+      <div v-if="hintTitle" class="ui-ingredient-editor__hint">
+        <p class="ui-ingredient-editor__hint-title">{{ hintTitle }}</p>
+        <p class="ui-ingredient-editor__hint-body">{{ GRAMS_HINT_BODY }}</p>
+      </div>
+    </div>
+    <section class="ui-ingredient-editor__nutrition">
+      <div class="ui-ingredient-editor__nutrition-head">
+        <span class="ui-ingredient-editor__nutrition-title">КБЖУ на 100 г</span>
+        <SourceBadge v-if="sourceBadge" :source="sourceBadge" />
+      </div>
+      <div class="ui-ingredient-editor__macros">
+        <label
+          v-for="field in MACRO_FIELDS"
+          :key="field.key"
+          class="ui-ingredient-editor__card"
+          :class="{ 'ui-ingredient-editor__card--error': macrosErr }"
+        >
+          <span class="ui-ingredient-editor__label">{{ field.label }}</span>
+          <input
+            v-model="macros[field.key]"
+            class="ui-ingredient-editor__card-input"
+            type="text"
+            inputmode="decimal"
+            placeholder="—"
+            :disabled="disabled"
+            :aria-invalid="macrosErr || undefined"
+            @keydown.enter.prevent="confirm"
+          />
+        </label>
+      </div>
+    </section>
     <div class="ui-ingredient-editor__actions">
       <button
         class="ui-ingredient-editor__cancel"
@@ -509,6 +704,110 @@ defineExpose({ flushForSubmit })
 .ui-ingredient-editor__suggest-item:hover,
 .ui-ingredient-editor__suggest-item:focus-visible {
   background: var(--editor-bg-field);
+}
+
+.ui-ingredient-editor__grams,
+.ui-ingredient-editor__nutrition {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.ui-ingredient-editor__nutrition {
+  gap: var(--space-12);
+}
+
+.ui-ingredient-editor__card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+  padding: var(--space-12);
+  border: var(--stroke-1) solid var(--editor-border-subtle);
+  border-radius: var(--radius-8);
+  background: var(--editor-bg-surface);
+}
+
+.ui-ingredient-editor__card:focus-within {
+  border-color: var(--editor-border-strong);
+}
+
+.ui-ingredient-editor__card--error,
+.ui-ingredient-editor__card--error:focus-within {
+  border-color: var(--editor-border-danger);
+}
+
+.ui-ingredient-editor__card-input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: var(--text-body-size);
+  font-weight: var(--text-body-weight);
+  line-height: var(--text-body-line);
+  color: var(--editor-text-primary);
+  outline: none;
+}
+
+.ui-ingredient-editor__card-input::placeholder {
+  color: var(--editor-text-placeholder);
+}
+
+.ui-ingredient-editor__card-input:disabled {
+  color: var(--editor-text-disabled);
+  cursor: not-allowed;
+}
+
+.ui-ingredient-editor__hint {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-12);
+  border-radius: var(--radius-8);
+  background: var(--editor-bg-field);
+}
+
+.ui-ingredient-editor__hint-title,
+.ui-ingredient-editor__hint-body {
+  margin: 0;
+}
+
+.ui-ingredient-editor__hint-title {
+  font-size: var(--text-body-size);
+  font-weight: var(--text-body-weight);
+  line-height: var(--text-body-line);
+  color: var(--editor-text-primary);
+}
+
+.ui-ingredient-editor__hint-body {
+  font-size: var(--text-meta-size);
+  font-weight: var(--text-meta-weight);
+  line-height: var(--text-meta-line);
+  color: var(--editor-text-secondary);
+}
+
+.ui-ingredient-editor__nutrition-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+}
+
+.ui-ingredient-editor__nutrition-title {
+  font-size: var(--text-label-size);
+  font-weight: var(--text-label-weight);
+  line-height: var(--text-label-line);
+  letter-spacing: var(--text-label-tracking);
+  text-transform: uppercase;
+  color: var(--editor-text-secondary);
+}
+
+.ui-ingredient-editor__macros {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-8);
 }
 
 .ui-ingredient-editor__actions {
