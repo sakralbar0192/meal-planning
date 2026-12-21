@@ -18,6 +18,7 @@
 | t3.2  | family-member-api           | shipped | T3.2 · https://github.com/sakralbar0192/meal-planning/pull/24  |
 | t3.3  | family-ui                   | shipped | T3.3 · https://github.com/sakralbar0192/meal-planning/pull/25  |
 | t4.1  | serving-mode-api            | shipped | T4.1 · https://github.com/sakralbar0192/meal-planning/pull/26  |
+| t4.2  | share-calc                  | shipped | T4.2 · https://github.com/sakralbar0192/meal-planning/pull/27  |
 
 Добавляйте следующие строки по мере планирования эпика, например:
 
