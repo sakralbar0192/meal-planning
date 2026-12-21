@@ -21,15 +21,15 @@
 idle → plan → implement → review → fix → ship → awaiting_merge → next_plan → …
 ```
 
-| phase           | Кто / skill        | Делает                                      | Не делает                          |
-| --------------- | ------------------ | ------------------------------------------- | ---------------------------------- |
-| `plan`          | orchestrator       | План среза, ждёт «ок»                       | Код, git                           |
-| `implement`     | `slice-implement`  | Код по плану, format/lint/tests             | Ревью себя, commit, следующий срез |
-| `review`        | `slice-review`     | Diff-ревью, список findings                 | Правки кода, commit                |
-| `fix`           | `slice-implement`  | Правки по findings                          | Новый scope вне findings           |
-| `ship`          | `slice-ship`       | Коммиты, push, `gh pr create`               | Merge, новый код фичи              |
-| `awaiting_merge`| orchestrator       | Сообщает URL МР; готовит next plan          | `gh pr merge`                      |
-| `next_plan`     | orchestrator       | План следующего из backlog; ждёт «ок»       | Код до «ок»                        |
+| phase            | Кто / skill       | Делает                                | Не делает                          |
+| ---------------- | ----------------- | ------------------------------------- | ---------------------------------- |
+| `plan`           | orchestrator      | План среза, ждёт «ок»                 | Код, git                           |
+| `implement`      | `slice-implement` | Код по плану, format/lint/tests       | Ревью себя, commit, следующий срез |
+| `review`         | `slice-review`    | Diff-ревью, список findings           | Правки кода, commit                |
+| `fix`            | `slice-implement` | Правки по findings                    | Новый scope вне findings           |
+| `ship`           | `slice-ship`      | Коммиты, push, `gh pr create`         | Merge, новый код фичи              |
+| `awaiting_merge` | orchestrator      | Сообщает URL МР; готовит next plan    | `gh pr merge`                      |
+| `next_plan`      | orchestrator      | План следующего из backlog; ждёт «ок» | Код до «ок»                        |
 
 Лимит цикла review↔fix: **3**. После 3-й итерации с открытыми blocking findings — стоп и вопрос пользователю.
 
