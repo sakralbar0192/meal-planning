@@ -1,6 +1,10 @@
 import { reactive } from 'vue'
-import type { Product, ProductDraft, ProductListScope } from './product.ts'
-import { createProduct as createProductRequest, listProducts } from './products-api.ts'
+import type { Product, ProductDraft, ProductListScope, ProductPatch } from './product.ts'
+import {
+  createProduct as createProductRequest,
+  listProducts,
+  updateProduct as updateProductRequest,
+} from './products-api.ts'
 
 export const DEFAULT_PRODUCT_PAGE_SIZE = 20
 
@@ -70,6 +74,12 @@ export async function addProduct(draft: ProductDraft): Promise<Product> {
   const created = await createProductRequest(draft)
   await loadProducts({ page: 1 }).catch(() => undefined)
   return created
+}
+
+export async function saveProduct(id: string, patch: ProductPatch): Promise<Product> {
+  const saved = await updateProductRequest(id, patch)
+  await loadProducts({ page: 1 }).catch(() => undefined)
+  return saved
 }
 
 function errorMessage(error: unknown): string {
