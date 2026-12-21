@@ -417,3 +417,17 @@ BEGIN
   END IF;
 END $$;
 
+CREATE TABLE IF NOT EXISTS family_members (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  sex TEXT NOT NULL CHECK (sex IN ('m', 'f')),
+  birth_date DATE NULL,
+  age_years NUMERIC NULL CHECK (age_years IS NULL OR age_years >= 0),
+  activity TEXT NOT NULL CHECK (activity IN ('low', 'moderate', 'high', 'very_high')),
+  height_cm NUMERIC NULL CHECK (height_cm IS NULL OR height_cm > 0),
+  weight_kg NUMERIC NULL CHECK (weight_kg IS NULL OR weight_kg > 0),
+  daily_kcal_override INTEGER NULL
+    CHECK (daily_kcal_override IS NULL OR daily_kcal_override >= 1),
+  CHECK (birth_date IS NOT NULL OR age_years IS NOT NULL)
+);
+
