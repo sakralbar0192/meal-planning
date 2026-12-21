@@ -80,6 +80,9 @@ CREATE TABLE IF NOT EXISTS meal_plan_entries (
   product_id TEXT NULL REFERENCES products (id) ON DELETE CASCADE,
   quantity NUMERIC NULL,
   unit TEXT NULL CHECK (unit IS NULL OR unit IN ('г', 'мл', 'шт')),
+  serving_mode TEXT NULL CHECK (serving_mode IS NULL OR serving_mode IN ('portions', 'eaters')),
+  portions INTEGER NULL CHECK (portions IS NULL OR portions >= 1),
+  eater_member_ids TEXT[] NULL,
   position INTEGER NOT NULL,
   UNIQUE (date, slot, position),
   CONSTRAINT meal_plan_entries_kind_xor CHECK (
@@ -310,6 +313,93 @@ BEGIN
 END $$;
 
 CREATE INDEX IF NOT EXISTS meal_plan_entries_product_id_idx ON meal_plan_entries (product_id);
+
+DO $$
+BEGIN
+  IF to_regclass('public.meal_plan_entries') IS NULL THEN
+    RETURN;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'meal_plan_entries'
+      AND column_name = 'serving_mode'
+  ) THEN
+    ALTER TABLE meal_plan_entries
+      ADD COLUMN serving_mode TEXT NULL,
+      ADD COLUMN portions INTEGER NULL,
+      ADD COLUMN eater_member_ids TEXT[] NULL;
+  END IF;
+
+  UPDATE meal_plan_entries e
+  SET serving_mode = 'portions',
+      portions = CASE
+        WHEN e.kind = 'recipe' THEN COALESCE(
+          (SELECT r.servings FROM recipes r WHERE r.id = e.recipe_id),
+          1
+        )
+        ELSE 1
+      END,
+      eater_member_ids = NULL
+  WHERE e.role = 'main'
+    AND e.serving_mode IS NULL;
+
+  UPDATE meal_plan_entries
+  SET serving_mode = NULL,
+      portions = NULL,
+      eater_member_ids = NULL
+  WHERE role = 'side'
+    AND (
+      serving_mode IS NOT NULL
+      OR portions IS NOT NULL
+      OR eater_member_ids IS NOT NULL
+    );
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'meal_plan_entries_serving_mode_check'
+  ) THEN
+    ALTER TABLE meal_plan_entries
+      ADD CONSTRAINT meal_plan_entries_serving_mode_check
+      CHECK (serving_mode IS NULL OR serving_mode IN ('portions', 'eaters'));
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'meal_plan_entries_portions_check'
+  ) THEN
+    ALTER TABLE meal_plan_entries
+      ADD CONSTRAINT meal_plan_entries_portions_check
+      CHECK (portions IS NULL OR portions >= 1);
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'meal_plan_entries_serving_shape'
+  ) THEN
+    ALTER TABLE meal_plan_entries
+      ADD CONSTRAINT meal_plan_entries_serving_shape CHECK (
+        (
+          role = 'side'
+          AND serving_mode IS NULL
+          AND portions IS NULL
+          AND eater_member_ids IS NULL
+        )
+        OR (
+          role = 'main'
+          AND serving_mode = 'portions'
+          AND portions IS NOT NULL
+          AND portions >= 1
+          AND eater_member_ids IS NULL
+        )
+        OR (
+          role = 'main'
+          AND serving_mode = 'eaters'
+          AND portions IS NULL
+          AND eater_member_ids IS NOT NULL
+          AND cardinality(eater_member_ids) >= 1
+        )
+      );
+  END IF;
+END $$;
 
 DO $$
 BEGIN

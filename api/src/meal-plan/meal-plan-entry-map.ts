@@ -2,10 +2,12 @@ import {
   isMealSlot,
   isProductEntryDraft,
   isProductUnit,
+  isServingMode,
   type MealPlanEntry,
   type MealPlanEntryDraft,
   type MealPlanEntryKind,
   type MealPlanEntryRole,
+  type MealPlanMainServing,
   type ProductUnit,
 } from './meal-plan'
 
@@ -24,6 +26,9 @@ export type MealPlanEntryRow = {
   product_default_unit: string | null
   quantity: string | number | null
   unit: string | null
+  serving_mode: string | null
+  portions: number | null
+  eater_member_ids: string[] | null
 }
 
 export type MealPlanEntryInsertColumns = {
@@ -89,6 +94,7 @@ export function mapEntryRow(row: MealPlanEntryRow): MealPlanEntry {
         title: row.recipe_title,
         minutes: row.recipe_minutes,
       },
+      ...mapMainServing(row),
     }
   }
 
@@ -108,22 +114,58 @@ export function mapEntryRow(row: MealPlanEntryRow): MealPlanEntry {
     if (!(quantity > 0) || !Number.isFinite(quantity)) {
       throw new Error(`Некорректное quantity у записи ${row.id}`)
     }
+    const product = {
+      id: row.product_id,
+      name: row.product_name,
+      defaultUnit: row.product_default_unit,
+    }
+    if (row.role === 'side') {
+      return {
+        id: row.id,
+        date: row.date,
+        slot: row.slot,
+        position: row.position,
+        kind: 'product',
+        role: 'side',
+        product,
+        quantity,
+        ...(row.unit ? { unit: row.unit } : {}),
+      }
+    }
     return {
       id: row.id,
       date: row.date,
       slot: row.slot,
       position: row.position,
       kind: 'product',
-      role: row.role,
-      product: {
-        id: row.product_id,
-        name: row.product_name,
-        defaultUnit: row.product_default_unit,
-      },
+      role: 'main',
+      product,
       quantity,
       ...(row.unit ? { unit: row.unit } : {}),
+      ...mapMainServing(row),
     }
   }
 
   throw new Error(`Неизвестный kind записи плана: ${row.kind}`)
+}
+
+function mapMainServing(row: MealPlanEntryRow): MealPlanMainServing {
+  if (row.serving_mode === null || !isServingMode(row.serving_mode)) {
+    throw new Error(`Некорректный serving_mode у записи ${row.id}`)
+  }
+  if (row.serving_mode === 'eaters') {
+    const ids = row.eater_member_ids
+    if (
+      !Array.isArray(ids) ||
+      ids.length === 0 ||
+      ids.some((id) => typeof id !== 'string' || id === '')
+    ) {
+      throw new Error(`Некорректные eater_member_ids у записи ${row.id}`)
+    }
+    return { servingMode: 'eaters', eaterMemberIds: [...ids] }
+  }
+  if (row.portions === null || !Number.isInteger(row.portions) || row.portions < 1) {
+    throw new Error(`Некорректные portions у записи ${row.id}`)
+  }
+  return { servingMode: 'portions', portions: row.portions }
 }
