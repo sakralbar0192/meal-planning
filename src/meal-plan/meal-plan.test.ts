@@ -118,6 +118,8 @@ describe('past date helpers', () => {
         position: 0,
         kind: 'recipe',
         role: 'main',
+        servingMode: 'portions',
+        portions: 4,
         recipe: { id: 'r1', title: 'Суп', minutes: 30 },
       },
     ]
@@ -157,6 +159,8 @@ describe('slot role partition and labels', () => {
     position: 0,
     kind: 'recipe',
     role: 'main',
+    servingMode: 'portions',
+    portions: 4,
     recipe: { id: 'soup', title: 'Борщ', minutes: 40 },
   }
   const productSide: MealPlanEntry = {
@@ -177,6 +181,8 @@ describe('slot role partition and labels', () => {
     position: 0,
     kind: 'product',
     role: 'main',
+    servingMode: 'portions',
+    portions: 1,
     product: { id: 'apple', name: 'Яблоко', defaultUnit: 'шт' },
     quantity: 1,
     unit: 'шт',
@@ -228,6 +234,8 @@ describe('isNoOpMealPlanMove', () => {
       position,
       kind: 'recipe',
       role: 'main',
+      servingMode: 'portions',
+      portions: 4,
       recipe: { id: recipeId, title: id, minutes: 10 },
     }
   }
