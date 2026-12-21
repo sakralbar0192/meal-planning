@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { FamilyMember } from '../family/family.ts'
 import {
+  canEditPlanSlot,
   entriesForSlot,
   MEAL_SLOT_LABELS,
   MEAL_SLOTS,
@@ -21,7 +22,7 @@ import UiTextButton from './ui/UiTextButton.vue'
 
 const props = defineProps<{
   selectedDate: string
-  selectedEditable: boolean
+  now: Date
   dayEntries: MealPlanEntry[]
   dropTargetKey: string
   busyEntryId: string
@@ -44,7 +45,7 @@ const emit = defineEmits<{
   'change-portions': [entry: MealPlanEntry, portions: number]
   'entry-dragstart': [event: DragEvent, entry: MealPlanEntry, date: string]
   'entry-dragend': []
-  'entry-dragover': [event: DragEvent, date: string]
+  'entry-dragover': [event: DragEvent, date: string, slot: MealSlot]
   'entry-drop': [event: DragEvent, date: string, slot: MealSlot, beforeEntryId: string]
 }>()
 
@@ -68,6 +69,10 @@ function warningDetail(slot: MealSlot): string {
   if (!result?.warning) return ''
   return slotWarningDetail(result.members, props.familyMembers)
 }
+
+function slotEditable(slot: MealSlot): boolean {
+  return canEditPlanSlot(props.selectedDate, slot, props.now)
+}
 </script>
 
 <template>
@@ -77,7 +82,7 @@ function warningDetail(slot: MealSlot): string {
       :key="slot"
       class="meal-plan__slot-card"
       :class="{
-        'meal-plan__slot-card--past': !selectedEditable,
+        'meal-plan__slot-card--past': !slotEditable(slot),
         'meal-plan__slot-card--drop': dropTargetKey === slotKey(selectedDate, slot),
       }"
       @dragover="emit('slot-dragover', $event, selectedDate, slot)"
@@ -86,7 +91,7 @@ function warningDetail(slot: MealSlot): string {
     >
       <div class="meal-plan__slot-head">
         <h2 class="meal-plan__slot-title">{{ MEAL_SLOT_LABELS[slot] }}</h2>
-        <UiTextButton v-if="selectedEditable" @click="emit('open-add', slot)">
+        <UiTextButton v-if="slotEditable(slot)" @click="emit('open-add', slot)">
           + Добавить
         </UiTextButton>
       </div>
@@ -97,14 +102,14 @@ function warningDetail(slot: MealSlot): string {
       </div>
       <MealPlanSlotEntries
         :entries="slotEntries(slot)"
-        :editable="selectedEditable"
+        :editable="slotEditable(slot)"
         :mutating="mutating"
         :busy-entry-id="busyEntryId"
         :drag-entry-id="dragEntryId"
         :meal-slot="slot"
         :family-members="familyMembers"
         :nutrition="nutrition"
-        :empty-text="selectedEditable ? 'Пусто' : 'Прошедший день'"
+        :empty-text="slotEditable(slot) ? 'Пусто' : 'Прошедший день'"
         @remove="emit('remove', $event, selectedDate)"
         @toggle-role="emit('toggle-role', $event)"
         @set-serving-mode="(entry, mode) => emit('set-serving-mode', entry, mode)"
@@ -112,7 +117,7 @@ function warningDetail(slot: MealSlot): string {
         @change-portions="(entry, portions) => emit('change-portions', entry, portions)"
         @entry-dragstart="(event, entry) => emit('entry-dragstart', event, entry, selectedDate)"
         @entry-dragend="emit('entry-dragend')"
-        @entry-dragover="emit('entry-dragover', $event, selectedDate)"
+        @entry-dragover="emit('entry-dragover', $event, selectedDate, slot)"
         @entry-drop="(event, beforeId) => emit('entry-drop', event, selectedDate, slot, beforeId)"
       />
     </section>
