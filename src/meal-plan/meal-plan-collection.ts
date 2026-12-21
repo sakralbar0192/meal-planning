@@ -9,7 +9,7 @@ import type {
   PlanView,
 } from './meal-plan.ts'
 import {
-  canEditPlanDate,
+  canEditPlanSlot,
   formatIsoDate,
   isWeekPrevDisabled,
   monthRange,
@@ -94,8 +94,8 @@ export async function loadMealPlan(): Promise<void> {
 }
 
 export async function addMealPlanEntry(draft: MealPlanEntryDraft): Promise<MealPlanEntry> {
-  if (!canEditPlanDate(draft.date)) {
-    const error = new Error('Нельзя добавить блюдо на прошедшую дату')
+  if (!canEditPlanSlot(draft.date, draft.slot ?? 'breakfast')) {
+    const error = new Error('Нельзя добавить блюдо в прошедший слот')
     mealPlanState.error = error.message
     throw error
   }
@@ -125,8 +125,8 @@ export async function addMealPlanEntry(draft: MealPlanEntryDraft): Promise<MealP
 
 export async function removeMealPlanEntry(id: string): Promise<void> {
   const existing = mealPlanState.entries.find((entry) => entry.id === id)
-  if (existing && !canEditPlanDate(existing.date)) {
-    const error = new Error('Нельзя изменить прошедший день')
+  if (existing && !canEditPlanSlot(existing.date, existing.slot)) {
+    const error = new Error('Нельзя изменить прошедший слот')
     mealPlanState.error = error.message
     throw error
   }
@@ -154,8 +154,11 @@ export async function moveMealPlanEntry(
     mealPlanState.error = error.message
     throw error
   }
-  if (!canEditPlanDate(existing.date) || !canEditPlanDate(draft.date)) {
-    const error = new Error('Нельзя изменить прошедший день')
+  if (
+    !canEditPlanSlot(existing.date, existing.slot) ||
+    !canEditPlanSlot(draft.date, draft.slot ?? existing.slot)
+  ) {
+    const error = new Error('Нельзя изменить прошедший слот')
     mealPlanState.error = error.message
     throw error
   }
@@ -201,8 +204,8 @@ async function updateMealPlanEntryFields(
     mealPlanState.error = error.message
     throw error
   }
-  if (!canEditPlanDate(existing.date)) {
-    const error = new Error('Нельзя изменить прошедший день')
+  if (!canEditPlanSlot(existing.date, existing.slot)) {
+    const error = new Error('Нельзя изменить прошедший слот')
     mealPlanState.error = error.message
     throw error
   }

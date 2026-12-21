@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AppFrame from '../layout/AppFrame.vue'
 import {
   canEditPlanDate,
+  canEditPlanSlot,
   formatIsoDate,
   isPastDate,
   MEAL_SLOT_LABELS,
@@ -15,6 +16,7 @@ import {
   type MealSlot,
   WEEKDAY_LABELS,
 } from '../meal-plan/meal-plan.ts'
+import { deadlineTodayIso } from '../meal-plan/slot-deadline.ts'
 import { addMealPlanEntry, mealPlanState } from '../meal-plan/meal-plan-collection.ts'
 import type { Recipe } from '../recipes/recipe.ts'
 import { getRecipe, RecipesApiError } from '../recipes/recipes-api.ts'
@@ -32,18 +34,21 @@ const loading = ref(false)
 const loadError = ref('')
 const saving = ref(false)
 const saveError = ref('')
-const monthAnchor = ref(formatIsoDate(new Date()))
-const selectedDate = ref(formatIsoDate(new Date()))
+const now = ref(new Date())
+const monthAnchor = ref(deadlineTodayIso())
+const selectedDate = ref(deadlineTodayIso())
 const selectedSlot = ref<MealSlot | null>(null)
 const confirmed = ref(false)
 
 const anchorDate = computed(() => parseIsoDate(monthAnchor.value) ?? new Date())
-const cells = computed(() => monthGrid(anchorDate.value))
+const cells = computed(() => monthGrid(anchorDate.value, now.value))
 const title = computed(() => monthTitle(anchorDate.value))
 const canSubmit = computed(
   () =>
     Boolean(selectedDate.value && selectedSlot.value && recipe.value) &&
-    canEditPlanDate(selectedDate.value),
+    Boolean(
+      selectedSlot.value && canEditPlanSlot(selectedDate.value, selectedSlot.value, now.value),
+    ),
 )
 
 let loadSequence = 0
@@ -56,10 +61,21 @@ watch(
   { immediate: true },
 )
 
+let clockId = 0
+
 onMounted(() => {
-  const preferred = mealPlanState.selectedDate || formatIsoDate(new Date())
-  selectedDate.value = canEditPlanDate(preferred) ? preferred : formatIsoDate(new Date())
+  const preferred = mealPlanState.selectedDate || deadlineTodayIso(now.value)
+  selectedDate.value = canEditPlanDate(preferred, now.value)
+    ? preferred
+    : deadlineTodayIso(now.value)
   monthAnchor.value = selectedDate.value
+  clockId = window.setInterval(() => {
+    now.value = new Date()
+  }, 30_000)
+})
+
+onUnmounted(() => {
+  window.clearInterval(clockId)
 })
 
 async function load(id: string) {
@@ -103,6 +119,7 @@ function pickDay(isoDate: string, inMonth: boolean) {
 }
 
 function pickSlot(slot: MealSlot) {
+  if (!canEditPlanSlot(selectedDate.value, slot, now.value)) return
   selectedSlot.value = slot
   confirmed.value = false
 }
@@ -180,6 +197,7 @@ async function submit() {
               :key="slot"
               :label="MEAL_SLOT_LABELS[slot]"
               :selected="selectedSlot === slot"
+              :disabled="!canEditPlanSlot(selectedDate, slot, now)"
               @select="pickSlot(slot)"
             />
           </div>

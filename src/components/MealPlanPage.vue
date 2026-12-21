@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppFrame from '../layout/AppFrame.vue'
 import {
-  canEditPlanDate,
+  canEditPlanSlot,
   datesWithEntries,
   defaultProductQuantity,
   entriesForDate,
@@ -11,7 +11,6 @@ import {
   entryForProductInSlot,
   entryForRecipeInSlot,
   entryTitle,
-  formatIsoDate,
   isMealSlot,
   isNoOpMealPlanMove,
   isPastDate,
@@ -33,6 +32,7 @@ import {
   weekRange,
   weekTitle,
 } from '../meal-plan/meal-plan.ts'
+import { deadlineTodayIso } from '../meal-plan/slot-deadline.ts'
 import {
   addMealPlanEntry,
   goNextPeriod,
@@ -85,7 +85,7 @@ const periodLabel = computed(() =>
   mealPlanState.view === 'week' ? weekTitle(anchor.value) : monthTitle(anchor.value),
 )
 const weekDays = computed(() => weekDates(anchor.value))
-const monthCells = computed(() => monthGrid(anchor.value))
+const monthCells = computed(() => monthGrid(anchor.value, now.value))
 const busyDates = computed(() => datesWithEntries(mealPlanState.entries))
 const dayEntries = computed(() => entriesForDate(mealPlanState.entries, mealPlanState.selectedDate))
 const servingNutrition = computed(() => slotServingNutrition())
@@ -94,7 +94,10 @@ const selectedSlotEntries = computed(() =>
 )
 const showSlotPanel = computed(() => selectedSlotEntries.value.some((entry) => isMainEntry(entry)))
 const weekEmpty = computed(() => planIsEmpty(mealPlanState.entries))
-const selectedEditable = computed(() => canEditPlanDate(mealPlanState.selectedDate))
+const now = ref(new Date())
+const selectedEditable = computed(() =>
+  canEditPlanSlot(mealPlanState.selectedDate, selectedSlot.value, now.value),
+)
 const weekPrevDisabled = computed(
   () =>
     mealPlanState.loading || (mealPlanState.view === 'week' && isWeekPrevDisabled(anchor.value)),
@@ -108,14 +111,20 @@ const isDragging = computed(() =>
   Boolean(dragRecipeId.value || dragProductId.value || dragEntryId.value),
 )
 
+let clockId = 0
+
 onMounted(() => {
   applyPlanReturnQuery()
   void loadMealPlan().catch(() => undefined)
   void loadSlotServingData(mealPlanState.entries).catch(() => undefined)
+  clockId = window.setInterval(() => {
+    now.value = new Date()
+  }, 30_000)
 })
 
 onUnmounted(() => {
   window.removeEventListener('dragover', onWindowDragOver)
+  window.clearInterval(clockId)
 })
 
 watch(
@@ -182,7 +191,7 @@ function selectDay(isoDate: string) {
 }
 
 function openAdd(slot: MealSlot) {
-  if (!selectedEditable.value) return
+  if (!canEditPlanSlot(mealPlanState.selectedDate, slot, now.value)) return
   selectedSlot.value = slot
   void router.push({
     path: '/plan/add',
@@ -191,7 +200,8 @@ function openAdd(slot: MealSlot) {
 }
 
 async function removeEntry(id: string, date: string) {
-  if (mealPlanState.mutating || !canEditPlanDate(date)) return
+  const entry = mealPlanState.entries.find((item) => item.id === id)
+  if (mealPlanState.mutating || !entry || !canEditPlanSlot(date, entry.slot, now.value)) return
   busyEntryId.value = id
   try {
     await removeMealPlanEntry(id)
@@ -203,7 +213,12 @@ async function removeEntry(id: string, date: string) {
 }
 
 async function toggleEntryRole(entry: MealPlanEntry) {
-  if (mealPlanState.mutating || !canEditPlanDate(entry.date) || !isProductEntry(entry)) return
+  if (
+    mealPlanState.mutating ||
+    !canEditPlanSlot(entry.date, entry.slot, now.value) ||
+    !isProductEntry(entry)
+  )
+    return
   busyEntryId.value = entry.id
   try {
     await updateMealPlanEntryRole(entry.id, oppositeRole(entry.role))
@@ -215,7 +230,12 @@ async function toggleEntryRole(entry: MealPlanEntry) {
 }
 
 async function setEntryServingMode(entry: MealPlanEntry, mode: ServingMode) {
-  if (mealPlanState.mutating || !canEditPlanDate(entry.date) || !isMainEntry(entry)) return
+  if (
+    mealPlanState.mutating ||
+    !canEditPlanSlot(entry.date, entry.slot, now.value) ||
+    !isMainEntry(entry)
+  )
+    return
   if (entry.servingMode === mode) return
   busyEntryId.value = entry.id
   try {
@@ -234,7 +254,12 @@ async function setEntryServingMode(entry: MealPlanEntry, mode: ServingMode) {
 }
 
 async function changeEntryPortions(entry: MealPlanEntry, portions: number) {
-  if (mealPlanState.mutating || !canEditPlanDate(entry.date) || !isMainEntry(entry)) return
+  if (
+    mealPlanState.mutating ||
+    !canEditPlanSlot(entry.date, entry.slot, now.value) ||
+    !isMainEntry(entry)
+  )
+    return
   if (entry.servingMode !== 'portions' || entry.portions === portions) return
   if (!Number.isInteger(portions) || portions < 1) return
   busyEntryId.value = entry.id
@@ -248,7 +273,12 @@ async function changeEntryPortions(entry: MealPlanEntry, portions: number) {
 }
 
 async function toggleEntryEater(entry: MealPlanEntry, memberId: string) {
-  if (mealPlanState.mutating || !canEditPlanDate(entry.date) || !isMainEntry(entry)) return
+  if (
+    mealPlanState.mutating ||
+    !canEditPlanSlot(entry.date, entry.slot, now.value) ||
+    !isMainEntry(entry)
+  )
+    return
   if (entry.servingMode !== 'eaters') return
   const eaterMemberIds = nextEaterIds(
     entry.eaterMemberIds,
@@ -267,7 +297,7 @@ async function toggleEntryEater(entry: MealPlanEntry, memberId: string) {
 }
 
 function onSlotEntryDragStart(event: DragEvent, entry: MealPlanEntry, date: string) {
-  onEntryDragStart(event, entry.id, entryTitle(entry), date)
+  onEntryDragStart(event, entry.id, entryTitle(entry), date, entry.slot)
 }
 
 function dayNumber(isoDate: string): string {
@@ -280,7 +310,7 @@ function isSelected(isoDate: string): boolean {
 }
 
 function isToday(isoDate: string): boolean {
-  return isoDate === formatIsoDate(new Date())
+  return isoDate === deadlineTodayIso(now.value)
 }
 
 function selectDaySlot(isoDate: string, slot: MealSlot): void {
@@ -334,8 +364,14 @@ function onProductDragStart(event: DragEvent, productId: string, title: string) 
   window.addEventListener('dragover', onWindowDragOver)
 }
 
-function onEntryDragStart(event: DragEvent, entryId: string, title: string, date: string): void {
-  if (!canEditPlanDate(date) || mealPlanState.mutating) {
+function onEntryDragStart(
+  event: DragEvent,
+  entryId: string,
+  title: string,
+  date: string,
+  slot: MealSlot,
+): void {
+  if (!canEditPlanSlot(date, slot, now.value) || mealPlanState.mutating) {
     event.preventDefault()
     return
   }
@@ -377,7 +413,7 @@ function isDragActive(): boolean {
 }
 
 function onSlotDragOver(event: DragEvent, date: string, slot: MealSlot) {
-  if (!isDragActive() || !canEditPlanDate(date)) return
+  if (!isDragActive() || !canEditPlanSlot(date, slot, now.value)) return
   event.preventDefault()
   if (event.dataTransfer) {
     event.dataTransfer.dropEffect = dragEntryId.value ? 'move' : 'copy'
@@ -418,7 +454,12 @@ async function moveDraggedEntry(
   position?: number,
 ): Promise<void> {
   const current = mealPlanState.entries.find((entry) => entry.id === entryId)
-  if (!current || !canEditPlanDate(date)) return
+  if (
+    !current ||
+    !canEditPlanSlot(current.date, current.slot, now.value) ||
+    !canEditPlanSlot(date, slot, now.value)
+  )
+    return
   if (isRecipeEntry(current)) {
     const duplicate = entryForRecipeInSlot(mealPlanState.entries, date, slot, current.recipe.id)
     if (duplicate && duplicate.id !== entryId) return
@@ -450,7 +491,7 @@ async function onSlotDrop(event: DragEvent, date: string, slot: MealSlot) {
     event.dataTransfer?.getData(PRODUCT_DRAG_MIME) ||
     (!entryId && !recipeId ? dragProductId.value : '')
   clearDragState()
-  if (!canEditPlanDate(date)) return
+  if (!canEditPlanSlot(date, slot, now.value)) return
   if (entryId) {
     await moveDraggedEntry(entryId, date, slot)
     return
@@ -495,13 +536,13 @@ async function onEntryDrop(
   event.preventDefault()
   event.stopPropagation()
   clearDragState()
-  if (!canEditPlanDate(date) || entryId === beforeEntryId) return
+  if (!canEditPlanSlot(date, slot, now.value) || entryId === beforeEntryId) return
   const position = insertPositionBefore(date, slot, beforeEntryId, entryId)
   await moveDraggedEntry(entryId, date, slot, position)
 }
 
-function onEntryDragOver(event: DragEvent, date: string): void {
-  if (!dragEntryId.value || !canEditPlanDate(date)) return
+function onEntryDragOver(event: DragEvent, date: string, slot: MealSlot): void {
+  if (!dragEntryId.value || !canEditPlanSlot(date, slot, now.value)) return
   event.preventDefault()
   event.stopPropagation()
   if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
@@ -595,6 +636,7 @@ function onEntryDragOver(event: DragEvent, date: string): void {
             <MealPlanWeekGrid
               :week-days="weekDays"
               :selected-date="mealPlanState.selectedDate"
+              :now="now"
               :selected-slot="selectedSlot"
               :entries="mealPlanState.entries"
               :drop-target-key="dropTargetKey"
@@ -649,7 +691,7 @@ function onEntryDragOver(event: DragEvent, date: string): void {
           <MealPlanDaySlots
             v-else
             :selected-date="mealPlanState.selectedDate"
-            :selected-editable="selectedEditable"
+            :now="now"
             :day-entries="dayEntries"
             :drop-target-key="dropTargetKey"
             :busy-entry-id="busyEntryId"

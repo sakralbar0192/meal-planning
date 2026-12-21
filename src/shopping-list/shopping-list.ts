@@ -1,4 +1,10 @@
-import { isMealSlot, MEAL_SLOT_LABELS, MEAL_SLOTS, type MealSlot } from '../meal-plan/meal-plan.ts'
+import {
+  canEditPlanSlot,
+  isMealSlot,
+  MEAL_SLOT_LABELS,
+  MEAL_SLOTS,
+  type MealSlot,
+} from '../meal-plan/meal-plan.ts'
 import { INGREDIENT_CATEGORIES, normalizeIngredientCategory } from './ingredient-categories.ts'
 
 export type ShoppingListItemKind = 'aggregated'
@@ -110,6 +116,10 @@ export function clampPeriod(
 
 export function isStartDateDisabled(isoDate: string, todayIso: string): boolean {
   return isoDate < todayIso
+}
+
+export function isStartSlotDisabled(isoDate: string, slot: MealSlot, now = new Date()): boolean {
+  return !canEditPlanSlot(isoDate, slot, now)
 }
 
 export function isEndDateDisabled(isoDate: string, fromIso: string): boolean {

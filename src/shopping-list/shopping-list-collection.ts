@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
-import { formatIsoDate, type MealSlot, weekRange } from '../meal-plan/meal-plan.ts'
+import { type MealSlot, weekRange } from '../meal-plan/meal-plan.ts'
+import { deadlineTodayIso } from '../meal-plan/slot-deadline.ts'
 import {
   clampPeriod,
   DEFAULT_FROM_SLOT,
@@ -178,8 +179,8 @@ export async function toggleShoppingItem(id: string, checked: boolean): Promise<
   }
 }
 
-export function todayIso(): string {
-  return formatIsoDate(new Date())
+export function todayIso(now = new Date()): string {
+  return deadlineTodayIso(now)
 }
 
 function errorMessage(error: unknown): string {

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppFrame from '../layout/AppFrame.vue'
 import {
-  canEditPlanDate,
+  canEditPlanSlot,
   defaultProductQuantity,
   entryForProductInSlot,
   entryForRecipeInSlot,
@@ -55,7 +55,8 @@ const heading = computed(() => {
   return label ? `${label} · ${MEAL_SLOT_LABELS[slot.value]}` : MEAL_SLOT_LABELS[slot.value]
 })
 
-const editable = computed(() => canEditPlanDate(date.value))
+const now = ref(new Date())
+const editable = computed(() => canEditPlanSlot(date.value, slot.value, now.value))
 
 const recipesSynced = computed(
   () => recipeCollection.q === query.value && recipeCollection.pageSize === PLAN_PAGE_SIZE,
@@ -104,12 +105,21 @@ const listError = computed(() => {
   return kind.value === 'recipe' ? recipeCollection.error : productCollection.error
 })
 
+let clockId = 0
+
 onMounted(() => {
   const kindQuery = route.query.kind
   if (kindQuery === 'product') kind.value = 'product'
   setSelectedDate(date.value)
   void loadMealPlan().catch(() => undefined)
   void loadCurrentList('')
+  clockId = window.setInterval(() => {
+    now.value = new Date()
+  }, 30_000)
+})
+
+onUnmounted(() => {
+  window.clearInterval(clockId)
 })
 
 watch(query, (value) => {

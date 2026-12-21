@@ -23,6 +23,7 @@
 | t4.3b | portions-warning            | shipped | T4.3b · https://github.com/sakralbar0192/meal-planning/pull/29 |
 | t4.4a | slot-deadlines              | shipped | T4.4a · https://github.com/sakralbar0192/meal-planning/pull/30 |
 | t4.4b | shopping-scale              | shipped | T4.4b · https://github.com/sakralbar0192/meal-planning/pull/31 |
+| t4.5  | shopping-ui                 | shipped | T4.5 · https://github.com/sakralbar0192/meal-planning/pull/32  |
 
 Добавляйте следующие строки по мере планирования эпика, например:
 

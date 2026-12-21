@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {
-  canEditPlanDate,
+  canEditPlanSlot,
   entriesForSlot,
   isPastDate,
   MEAL_SLOT_LABELS,
@@ -15,6 +15,7 @@ import MealPlanSlotEntries from './MealPlanSlotEntries.vue'
 const props = defineProps<{
   weekDays: string[]
   selectedDate: string
+  now: Date
   selectedSlot: MealSlot
   entries: MealPlanEntry[]
   dropTargetKey: string
@@ -33,7 +34,7 @@ const emit = defineEmits<{
   'toggle-role': [entry: MealPlanEntry]
   'entry-dragstart': [event: DragEvent, entry: MealPlanEntry, date: string]
   'entry-dragend': []
-  'entry-dragover': [event: DragEvent, date: string]
+  'entry-dragover': [event: DragEvent, date: string, slot: MealSlot]
   'entry-drop': [event: DragEvent, date: string, slot: MealSlot, beforeEntryId: string]
 }>()
 
@@ -73,7 +74,7 @@ function slotKey(date: string, slot: MealSlot): string {
         :class="{
           'meal-plan__slot--active': isSelected(iso) && selectedSlot === slot,
           'meal-plan__slot--drop': dropTargetKey === slotKey(iso, slot),
-          'meal-plan__slot--past': isPastDate(iso),
+          'meal-plan__slot--past': !canEditPlanSlot(iso, slot, now),
         }"
         @click="emit('select-day-slot', iso, slot)"
         @dragover="emit('slot-dragover', $event, iso, slot)"
@@ -85,7 +86,7 @@ function slotKey(date: string, slot: MealSlot): string {
         </div>
         <MealPlanSlotEntries
           :entries="entriesForSlot(entries, iso, slot)"
-          :editable="canEditPlanDate(iso)"
+          :editable="canEditPlanSlot(iso, slot, now)"
           :mutating="mutating"
           :busy-entry-id="busyEntryId"
           :drag-entry-id="dragEntryId"
@@ -96,7 +97,7 @@ function slotKey(date: string, slot: MealSlot): string {
           @toggle-role="emit('toggle-role', $event)"
           @entry-dragstart="(event, entry) => emit('entry-dragstart', event, entry, iso)"
           @entry-dragend="emit('entry-dragend')"
-          @entry-dragover="emit('entry-dragover', $event, iso)"
+          @entry-dragover="emit('entry-dragover', $event, iso, slot)"
           @entry-drop="(event, beforeId) => emit('entry-drop', event, iso, slot, beforeId)"
         />
       </div>
