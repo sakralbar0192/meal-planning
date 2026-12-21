@@ -138,7 +138,42 @@ describe('buildIngredient', () => {
       id: 'i1',
       name: 'Паста',
       amount: '400 г',
+      kcal: null,
+      protein: null,
+      fat: null,
+      carbs: null,
+      nutritionSource: null,
+      amountGrams: null,
     })
+  })
+
+  it('keeps nutrition fields and clears grams for by-taste amounts', () => {
+    assert.deepEqual(
+      buildIngredient('Помидоры', '4', 'шт', 'i2', false, {
+        kcal: 18,
+        protein: 0.9,
+        fat: 0.2,
+        carbs: 3.9,
+        nutritionSource: 'reference_ru',
+        amountGrams: 720,
+      }),
+      {
+        id: 'i2',
+        name: 'Помидоры',
+        amount: '4 шт',
+        kcal: 18,
+        protein: 0.9,
+        fat: 0.2,
+        carbs: 3.9,
+        nutritionSource: 'reference_ru',
+        amountGrams: 720,
+      },
+    )
+    assert.equal(
+      buildIngredient('Соль', '', '', 'i3', true, { amountGrams: 5, nutritionSource: 'manual' })
+        .amountGrams,
+      null,
+    )
   })
 })
 
