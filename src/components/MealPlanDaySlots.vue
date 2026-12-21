@@ -9,8 +9,11 @@ import {
   type ServingMode,
 } from '../meal-plan/meal-plan.ts'
 import {
+  SLOT_WARNING_TITLE,
   slotGoalsLine,
   slotHasEatersMain,
+  slotWarningDetail,
+  tryCalcSlotShares,
   type SlotServingNutrition,
 } from '../meal-plan/slot-serving.ts'
 import MealPlanSlotEntries from './MealPlanSlotEntries.vue'
@@ -38,6 +41,7 @@ const emit = defineEmits<{
   'toggle-role': [entry: MealPlanEntry]
   'set-serving-mode': [entry: MealPlanEntry, mode: ServingMode]
   'toggle-eater': [entry: MealPlanEntry, memberId: string]
+  'change-portions': [entry: MealPlanEntry, portions: number]
   'entry-dragstart': [event: DragEvent, entry: MealPlanEntry, date: string]
   'entry-dragend': []
   'entry-dragover': [event: DragEvent, date: string]
@@ -57,6 +61,12 @@ function goalsLine(slot: MealSlot): string {
   const entries = slotEntries(slot)
   if (!slotHasEatersMain(entries)) return ''
   return slotGoalsLine(props.familyMembers, slot)
+}
+
+function warningDetail(slot: MealSlot): string {
+  const result = tryCalcSlotShares(slotEntries(slot), slot, props.nutrition)
+  if (!result?.warning) return ''
+  return slotWarningDetail(result.members, props.familyMembers)
 }
 </script>
 
@@ -81,6 +91,10 @@ function goalsLine(slot: MealSlot): string {
         </UiTextButton>
       </div>
       <p v-if="goalsLine(slot)" class="meal-plan__slot-goals">{{ goalsLine(slot) }}</p>
+      <div v-if="warningDetail(slot)" class="meal-plan__slot-warning">
+        <p class="meal-plan__slot-warning-title">{{ SLOT_WARNING_TITLE }}</p>
+        <p class="meal-plan__slot-warning-detail">{{ warningDetail(slot) }}</p>
+      </div>
       <MealPlanSlotEntries
         :entries="slotEntries(slot)"
         :editable="selectedEditable"
@@ -95,6 +109,7 @@ function goalsLine(slot: MealSlot): string {
         @toggle-role="emit('toggle-role', $event)"
         @set-serving-mode="(entry, mode) => emit('set-serving-mode', entry, mode)"
         @toggle-eater="(entry, memberId) => emit('toggle-eater', entry, memberId)"
+        @change-portions="(entry, portions) => emit('change-portions', entry, portions)"
         @entry-dragstart="(event, entry) => emit('entry-dragstart', event, entry, selectedDate)"
         @entry-dragend="emit('entry-dragend')"
         @entry-dragover="emit('entry-dragover', $event, selectedDate)"
@@ -146,6 +161,31 @@ function goalsLine(slot: MealSlot): string {
   font-size: var(--text-meta-size);
   font-weight: var(--text-meta-weight);
   line-height: var(--text-meta-line);
+  color: var(--editor-text-secondary);
+}
+
+.meal-plan__slot-warning {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-12);
+  border-radius: var(--radius-8);
+  background: var(--editor-bg-danger-soft);
+}
+
+.meal-plan__slot-warning-title,
+.meal-plan__slot-warning-detail {
+  margin: 0;
+  font-size: var(--text-meta-size);
+  font-weight: var(--text-meta-weight);
+  line-height: var(--text-meta-line);
+}
+
+.meal-plan__slot-warning-title {
+  color: var(--editor-text-primary);
+}
+
+.meal-plan__slot-warning-detail {
   color: var(--editor-text-secondary);
 }
 

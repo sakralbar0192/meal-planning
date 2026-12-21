@@ -11,12 +11,14 @@ import type { SlotServingNutrition } from './slot-serving.ts'
 type SlotServingDataState = {
   family: FamilyMember[]
   recipePortionKcal: Record<string, number | null>
+  recipeServings: Record<string, number>
   products: Record<string, Product>
 }
 
 export const slotServingData = reactive<SlotServingDataState>({
   family: [],
   recipePortionKcal: {},
+  recipeServings: {},
   products: {},
 })
 
@@ -26,6 +28,7 @@ export function slotServingNutrition(): SlotServingNutrition {
   return {
     family: slotServingData.family,
     recipePortionKcal: slotServingData.recipePortionKcal,
+    recipeServings: slotServingData.recipeServings,
     products: slotServingData.products,
   }
 }
@@ -50,8 +53,13 @@ export async function loadSlotServingData(entries: readonly MealPlanEntry[]): Pr
 
   slotServingData.family = family
   const recipePortionKcal: Record<string, number | null> = { ...slotServingData.recipePortionKcal }
-  for (const [id, kcal] of recipes) recipePortionKcal[id] = kcal
+  const recipeServings: Record<string, number> = { ...slotServingData.recipeServings }
+  for (const [id, kcal, servings] of recipes) {
+    recipePortionKcal[id] = kcal
+    if (servings !== null) recipeServings[id] = servings
+  }
   slotServingData.recipePortionKcal = recipePortionKcal
+  slotServingData.recipeServings = recipeServings
 
   const nextProducts: Record<string, Product> = { ...slotServingData.products }
   for (const product of products) {
@@ -60,15 +68,20 @@ export async function loadSlotServingData(entries: readonly MealPlanEntry[]): Pr
   slotServingData.products = nextProducts
 }
 
-async function loadRecipeKcal(id: string): Promise<[string, number | null]> {
+async function loadRecipeKcal(id: string): Promise<[string, number | null, number | null]> {
   try {
     const recipe = await getRecipe(id)
     const totals = calcRecipeNutrition(recipe.ingredients, recipe.servings)
     const kcal = totals.portion.kcal
-    if (!totals.complete || kcal === null || !(kcal > 0)) return [id, null]
-    return [id, kcal]
+    const servings = recipe.servings
+    if (!totals.complete || kcal === null || !(kcal > 0)) return [id, null, servings]
+    return [id, kcal, servings]
   } catch {
-    return [id, slotServingData.recipePortionKcal[id] ?? null]
+    return [
+      id,
+      slotServingData.recipePortionKcal[id] ?? null,
+      slotServingData.recipeServings[id] ?? null,
+    ]
   }
 }
 

@@ -9,9 +9,11 @@ import {
   defaultEaterIds,
   equalShareLine,
   nextEaterIds,
+  portionsNote,
   shareLine,
   sideLineLabel,
   slotGoalsLine,
+  slotWarningDetail,
   tryCalcSlotShares,
   type SlotServingNutrition,
 } from './slot-serving.ts'
@@ -86,6 +88,7 @@ const breadProduct: Product = {
 const nutrition: SlotServingNutrition = {
   family: [papa, daughter],
   recipePortionKcal: { soup: 400 },
+  recipeServings: { soup: 4 },
   products: { bread: breadProduct },
 }
 
@@ -95,9 +98,24 @@ describe('slot serving labels', () => {
     assert.equal(shareLine('Папа', 1.8), 'Папа · 1.8 порции')
     assert.equal(shareLine('Дочка', 1), 'Дочка · 1.0 порции')
     assert.equal(cookLine(2.8), 'Готовить на 2.8')
+    assert.equal(cookLine(1), 'Готовить на 1.0')
+    assert.equal(cookLine(0), 'Готовить на 0')
+    assert.equal(shareLine('Папа', 0), 'Папа · 0 порций')
     assert.equal(sideLineLabel('Хлеб · 200 г', 200), 'Хлеб · 200 г · 200 ккал')
     assert.equal(equalShareLine(100), 'По 100 ккал каждому из едоков')
+    assert.equal(equalShareLine(900, true), 'По 900 ккал каждому — больше цели слота')
+    assert.equal(portionsNote(6, 4), 'На 6 порций · база рецепта 4')
     assert.equal(compactMainLabel(borscht, 'Борщ'), 'Борщ · едоки')
+    assert.equal(
+      slotWarningDetail(
+        [
+          { memberId: 'papa', sidesExceedTarget: true },
+          { memberId: 'daughter', sidesExceedTarget: true },
+        ],
+        [papa, daughter],
+      ),
+      'Остаток на основные: 0 ккал у Папы и Дочки',
+    )
   })
 
   it('computes lunch shares from recipe portion kcal and side product kcal', () => {
@@ -119,6 +137,49 @@ describe('slot serving labels', () => {
       }),
       null,
     )
+  })
+
+  it('keeps mixed portions and eaters mains and warns when sides exceed the slot', () => {
+    const kasha: MealPlanEntry = {
+      ...borscht,
+      id: 'kasha',
+      servingMode: 'eaters',
+      eaterMemberIds: ['daughter'],
+      recipe: { id: 'porridge', title: 'Каша', minutes: 15 },
+    }
+    const mixed = tryCalcSlotShares(
+      [{ ...borscht, servingMode: 'portions', portions: 6 }, kasha, bread],
+      'lunch',
+      { ...nutrition, recipePortionKcal: { soup: 400, porridge: 300 } },
+    )
+    assert.ok(mixed)
+    assert.equal(mixed.mains[0]?.portionsToCook, 6)
+    assert.deepEqual(mixed.mains[1]?.shares, [{ memberId: 'daughter', portions: 1 }])
+    assert.equal(mixed.sidesKcalEach, 200)
+
+    const cakeProduct: Product = {
+      ...breadProduct,
+      id: 'cake',
+      name: 'Торт',
+      kcal: 200,
+    }
+    const cake: MealPlanEntry = {
+      ...bread,
+      id: 'cake-entry',
+      product: { id: 'cake', name: 'Торт', defaultUnit: 'г' },
+      quantity: 900,
+    }
+    const warning = tryCalcSlotShares([borscht, cake], 'lunch', {
+      ...nutrition,
+      products: { cake: cakeProduct },
+    })
+    assert.ok(warning)
+    assert.equal(warning.warning, true)
+    assert.equal(warning.mains[0]?.portionsToCook, 0)
+    assert.deepEqual(warning.mains[0]?.shares, [
+      { memberId: 'papa', portions: 0 },
+      { memberId: 'daughter', portions: 0 },
+    ])
   })
 
   it('keeps at least one eater and defaults to the family list', () => {

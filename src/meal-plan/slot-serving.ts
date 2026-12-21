@@ -14,6 +14,7 @@ import {
 export type SlotServingNutrition = {
   family: readonly FamilyMember[]
   recipePortionKcal: Readonly<Record<string, number | null>>
+  recipeServings: Readonly<Record<string, number>>
   products: Readonly<Record<string, Product>>
 }
 
@@ -27,6 +28,10 @@ export function slotHasEatersMain(entries: readonly MealPlanEntry[]): boolean {
   return entries.some((entry) => isMainEntry(entry) && entry.servingMode === 'eaters')
 }
 
+export function slotHasPortionsMain(entries: readonly MealPlanEntry[]): boolean {
+  return entries.some((entry) => isMainEntry(entry) && entry.servingMode === 'portions')
+}
+
 export function compactMainLabel(entry: MealPlanEntry, base: string): string {
   if (isMainEntry(entry) && entry.servingMode === 'eaters') return `${base} · едоки`
   return base
@@ -38,15 +43,65 @@ export function sideLineLabel(base: string, kcal: number | null): string {
 }
 
 export function shareLine(name: string, portions: number): string {
+  if (portions === 0) return `${name} · 0 порций`
   return `${name} · ${portions.toFixed(1)} порции`
 }
 
 export function cookLine(portions: number): string {
-  return `Готовить на ${formatNutritionNumber(portions)}`
+  if (portions === 0) return 'Готовить на 0'
+  return `Готовить на ${portions.toFixed(1)}`
 }
 
-export function equalShareLine(kcalEach: number): string {
-  return `По ${formatNutritionNumber(kcalEach)} ккал каждому из едоков`
+export function panelShareLine(name: string, portions: number, cook: number): string {
+  const share = portions === 0 ? '0' : portions.toFixed(1)
+  const cookText = cook === 0 ? '0' : cook.toFixed(1)
+  return `${name} · ${share} · готовить на ${cookText}`
+}
+
+export function equalShareLine(kcalEach: number, warning = false): string {
+  const each = formatNutritionNumber(kcalEach)
+  if (warning) return `По ${each} ккал каждому — больше цели слота`
+  return `По ${each} ккал каждому из едоков`
+}
+
+export function portionsNote(portions: number, recipeServings: number | null): string {
+  if (recipeServings === null) return ''
+  return `На ${portions} порций · база рецепта ${recipeServings}`
+}
+
+export function absoluteSideNote(compactPanel = false): string {
+  return compactPanel
+    ? 'Количество абсолютное · без режима'
+    : 'Количество абсолютное · без режима порций/едоков'
+}
+
+export const SLOT_WARNING_TITLE = 'Дополнения перекрывают или превышают цель'
+
+export function slotWarningDetail(
+  members: readonly { memberId: string; sidesExceedTarget: boolean }[],
+  family: readonly FamilyMember[],
+): string {
+  const names = members
+    .filter((member) => member.sidesExceedTarget)
+    .map((member) => family.find((item) => item.id === member.memberId)?.name ?? member.memberId)
+    .map(nameGenitive)
+  if (names.length === 0) return ''
+  return `Остаток на основные: 0 ккал у ${joinNames(names)}`
+}
+
+function nameGenitive(name: string): string {
+  if (name.endsWith('а')) {
+    const prev = name.at(-2) ?? ''
+    return `${name.slice(0, -1)}${'гкхжчшщ'.includes(prev) ? 'и' : 'ы'}`
+  }
+  if (name.endsWith('я')) return `${name.slice(0, -1)}и`
+  return name
+}
+
+function joinNames(names: readonly string[]): string {
+  if (names.length === 1) return names[0]!
+  if (names.length === 2) return `${names[0]} и ${names[1]}`
+  return `${names.slice(0, -1).join(', ')} и ${names[names.length - 1]}`
 }
 
 export function entryKcal(entry: MealPlanEntry, nutrition: SlotServingNutrition): number | null {
