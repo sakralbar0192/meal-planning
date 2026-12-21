@@ -57,6 +57,8 @@ export class PgShoppingListStore implements ShoppingListStore {
         name: row.name,
         amount: row.amount,
         category: row.category || DEFAULT_INGREDIENT_CATEGORY,
+        date: String(row.date),
+        slot: row.slot,
       }))
   }
 

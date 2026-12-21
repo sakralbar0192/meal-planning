@@ -1,11 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { badRequest, notFound } from '../common/api-error'
+import { isMealSlot } from '../meal-plan/meal-plan'
+import { isSlotPast } from '../meal-plan/slot-deadline'
 import {
   aggregateIngredients,
   aggregatedItemId,
   sourceKeyFromAggregatedId,
 } from '../recipes/recipe-amount'
-import type { ShoppingList, ShoppingListItem } from './shopping-list'
+import type { ShoppingList, ShoppingListItem, ShoppingListPeriod } from './shopping-list'
 import { SHOPPING_LIST_STORE, type ShoppingListStore } from './shopping-list-store'
 import { parseCheckDraft, parseItemId, parseShoppingPeriodQuery } from './shopping-list-validation'
 
@@ -21,7 +23,7 @@ export class ShoppingListService {
   }): Promise<ShoppingList> {
     const period = parseShoppingPeriodQuery(raw)
     const [ingredients, overlays] = await Promise.all([
-      this.store.listPlanIngredients(period),
+      this.openPlanIngredients(period),
       this.store.listOverlays(period),
     ])
 
@@ -57,7 +59,7 @@ export class ShoppingListService {
     }
 
     const period = parseShoppingPeriodQuery(range)
-    const ingredients = await this.store.listPlanIngredients(period)
+    const ingredients = await this.openPlanIngredients(period)
     const aggregated = aggregateIngredients(ingredients).find((row) => row.sourceKey === sourceKey)
     if (!aggregated) {
       throw notFound('Позиция списка не найдена')
@@ -72,5 +74,10 @@ export class ShoppingListService {
       category: aggregated.category,
       checked: overlay.checked,
     }
+  }
+
+  private async openPlanIngredients(period: ShoppingListPeriod) {
+    const ingredients = await this.store.listPlanIngredients(period)
+    return ingredients.filter((row) => isMealSlot(row.slot) && !isSlotPast(row.date, row.slot))
   }
 }
