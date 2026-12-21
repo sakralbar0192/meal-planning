@@ -10,6 +10,22 @@ export type MealPlanEntryKind = 'recipe' | 'product'
 
 export type MealPlanEntryRole = 'main' | 'side'
 
+export const SERVING_MODES = ['portions', 'eaters'] as const
+
+export type ServingMode = (typeof SERVING_MODES)[number]
+
+export type MealPlanPortionsServing = {
+  servingMode: 'portions'
+  portions: number
+}
+
+export type MealPlanEatersServing = {
+  servingMode: 'eaters'
+  eaterMemberIds: string[]
+}
+
+export type MealPlanMainServing = MealPlanPortionsServing | MealPlanEatersServing
+
 export type MealPlanRecipeSnapshot = {
   id: string
   title: string
@@ -30,18 +46,31 @@ type MealPlanEntryBase = {
   role: MealPlanEntryRole
 }
 
-export type MealPlanRecipeEntry = MealPlanEntryBase & {
-  kind: 'recipe'
-  role: 'main'
-  recipe: MealPlanRecipeSnapshot
-}
+export type MealPlanRecipeEntry = MealPlanEntryBase &
+  MealPlanMainServing & {
+    kind: 'recipe'
+    role: 'main'
+    recipe: MealPlanRecipeSnapshot
+  }
 
-export type MealPlanProductEntry = MealPlanEntryBase & {
+export type MealPlanProductSideEntry = MealPlanEntryBase & {
   kind: 'product'
+  role: 'side'
   product: MealPlanProductSnapshot
   quantity: number
   unit?: ProductUnit
 }
+
+export type MealPlanProductMainEntry = MealPlanEntryBase &
+  MealPlanMainServing & {
+    kind: 'product'
+    role: 'main'
+    product: MealPlanProductSnapshot
+    quantity: number
+    unit?: ProductUnit
+  }
+
+export type MealPlanProductEntry = MealPlanProductSideEntry | MealPlanProductMainEntry
 
 export type MealPlanEntry = MealPlanRecipeEntry | MealPlanProductEntry
 
@@ -73,6 +102,9 @@ export type MealPlanMoveDraft = {
 export type MealPlanEntryPatch = {
   role?: MealPlanEntryRole
   quantity?: number
+  servingMode?: ServingMode
+  portions?: number
+  eaterMemberIds?: string[]
 }
 
 export function isMealSlot(value: string): value is MealSlot {
@@ -85,6 +117,16 @@ export function isProductUnit(value: string): value is ProductUnit {
 
 export function isMealPlanEntryRole(value: string): value is MealPlanEntryRole {
   return value === 'main' || value === 'side'
+}
+
+export function isServingMode(value: string): value is ServingMode {
+  return (SERVING_MODES as readonly string[]).includes(value)
+}
+
+export function isMainEntry(
+  entry: MealPlanEntry,
+): entry is MealPlanRecipeEntry | MealPlanProductMainEntry {
+  return entry.role === 'main'
 }
 
 export function isProductEntryDraft(draft: MealPlanEntryDraft): draft is MealPlanProductEntryDraft {

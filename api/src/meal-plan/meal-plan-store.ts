@@ -16,4 +16,6 @@ export type MealPlanStore = {
   remove(id: string): Promise<boolean>
   recipeExists(recipeId: string): Promise<boolean>
   productExists(productId: string): Promise<boolean>
+  recipeServings(recipeId: string): Promise<number | null>
+  familyMembersExist(ids: string[]): Promise<boolean>
 }

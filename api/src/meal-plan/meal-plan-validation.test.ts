@@ -331,7 +331,7 @@ describe('parseMealPlanEntryPatch', () => {
     assert.throws(
       () => parseMealPlanEntryPatch({}),
       (error: unknown) =>
-        error instanceof ApiError && error.message === 'Укажите role или quantity',
+        error instanceof ApiError && error.message === 'Укажите role, quantity или режим порций',
     )
   })
 
@@ -349,6 +349,40 @@ describe('parseMealPlanEntryPatch', () => {
       (error: unknown) =>
         error instanceof ApiError &&
         error.message === 'Количество должно быть положительным числом',
+    )
+  })
+
+  it('accepts a portions patch and an eaters patch', () => {
+    assert.deepEqual(parseMealPlanEntryPatch({ servingMode: 'portions', portions: 3 }), {
+      servingMode: 'portions',
+      portions: 3,
+    })
+    assert.deepEqual(
+      parseMealPlanEntryPatch({ servingMode: 'eaters', eaterMemberIds: [' member-1 '] }),
+      { servingMode: 'eaters', eaterMemberIds: ['member-1'] },
+    )
+  })
+
+  it('rejects an unknown serving mode, fractional portions and duplicate eaters', () => {
+    assert.throws(
+      () => parseMealPlanEntryPatch({ servingMode: 'share' }),
+      (error: unknown) =>
+        error instanceof ApiError && error.message === 'Укажите servingMode: portions или eaters',
+    )
+    assert.throws(
+      () => parseMealPlanEntryPatch({ portions: 1.5 }),
+      (error: unknown) =>
+        error instanceof ApiError &&
+        error.message === 'Порции должны быть целым числом не меньше 1',
+    )
+    assert.throws(
+      () => parseMealPlanEntryPatch({ eaterMemberIds: [] }),
+      (error: unknown) => error instanceof ApiError && error.message === 'Укажите eaterMemberIds',
+    )
+    assert.throws(
+      () => parseMealPlanEntryPatch({ eaterMemberIds: ['member-1', 'member-1'] }),
+      (error: unknown) =>
+        error instanceof ApiError && error.message === 'Едоки не должны повторяться',
     )
   })
 })

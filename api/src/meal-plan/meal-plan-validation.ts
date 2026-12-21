@@ -3,6 +3,7 @@ import {
   isMealPlanEntryRole,
   isMealSlot,
   isProductUnit,
+  isServingMode,
   type MealPlanEntryDraft,
   type MealPlanEntryPatch,
   type MealPlanEntryRole,
@@ -94,9 +95,24 @@ export function parseMealPlanEntryPatch(body: unknown): MealPlanEntryPatch {
   if ('quantity' in body) {
     patch.quantity = parseQuantity(body.quantity)
   }
+  if ('servingMode' in body) {
+    patch.servingMode = parseServingMode(body.servingMode)
+  }
+  if ('portions' in body) {
+    patch.portions = parsePortions(body.portions)
+  }
+  if ('eaterMemberIds' in body) {
+    patch.eaterMemberIds = parseEaterMemberIds(body.eaterMemberIds)
+  }
 
-  if (patch.role === undefined && patch.quantity === undefined) {
-    throw badRequest('Укажите role или quantity')
+  if (
+    patch.role === undefined &&
+    patch.quantity === undefined &&
+    patch.servingMode === undefined &&
+    patch.portions === undefined &&
+    patch.eaterMemberIds === undefined
+  ) {
+    throw badRequest('Укажите role, quantity или режим порций')
   }
 
   return patch
@@ -209,6 +225,40 @@ function parseOptionalUnit(value: unknown): ProductUnit | undefined {
     throw badRequest('Укажите единицу: г, мл или шт')
   }
   return value
+}
+
+function parseServingMode(value: unknown): 'portions' | 'eaters' {
+  if (typeof value !== 'string' || !isServingMode(value)) {
+    throw badRequest('Укажите servingMode: portions или eaters')
+  }
+  return value
+}
+
+function parsePortions(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
+    throw badRequest('Порции должны быть целым числом не меньше 1')
+  }
+  return value
+}
+
+function parseEaterMemberIds(value: unknown): string[] {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw badRequest('Укажите eaterMemberIds')
+  }
+  const ids: string[] = []
+  const seen = new Set<string>()
+  for (const item of value) {
+    if (typeof item !== 'string' || item.trim() === '') {
+      throw badRequest('Укажите eaterMemberIds')
+    }
+    const id = item.trim()
+    if (seen.has(id)) {
+      throw badRequest('Едоки не должны повторяться')
+    }
+    seen.add(id)
+    ids.push(id)
+  }
+  return ids
 }
 
 function parseRole(value: unknown): MealPlanEntryRole {

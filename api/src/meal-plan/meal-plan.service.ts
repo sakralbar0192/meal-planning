@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { badRequest, notFound } from '../common/api-error'
-import { isProductEntryDraft, type MealPlanEntry } from './meal-plan'
+import { isMainEntry, isProductEntryDraft, type MealPlanEntry } from './meal-plan'
+import { hasServingPatch, nextMainServing, servingFromEntry } from './meal-plan-serving'
 import { MEAL_PLAN_STORE, type MealPlanStore } from './meal-plan-store'
 import {
   isPastCalendarDate,
@@ -40,10 +41,15 @@ export class MealPlanService {
     }
     const record = body as Record<string, unknown>
     const hasMove = 'date' in record || 'slot' in record || 'position' in record
-    const hasEntryPatch = 'role' in record || 'quantity' in record
+    const hasEntryPatch =
+      'role' in record ||
+      'quantity' in record ||
+      'servingMode' in record ||
+      'portions' in record ||
+      'eaterMemberIds' in record
 
     if (hasMove && hasEntryPatch) {
-      throw badRequest('Нельзя совмещать перенос и изменение роли или количества')
+      throw badRequest('Нельзя совмещать перенос и изменение записи')
     }
     if (hasMove) {
       return this.move(id, body)
@@ -51,7 +57,7 @@ export class MealPlanService {
     if (hasEntryPatch) {
       return this.updateEntry(id, body)
     }
-    throw badRequest('Укажите поля переноса или role/quantity')
+    throw badRequest('Укажите поля переноса, role, quantity или режим порций')
   }
 
   async move(id: string, body: unknown): Promise<MealPlanEntry> {
@@ -79,9 +85,29 @@ export class MealPlanService {
     if (isPastCalendarDate(entry.date)) {
       throw badRequest('Нельзя изменить прошедший день')
     }
-    if (entry.kind !== 'product') {
+    if (entry.kind !== 'product' && (patch.role !== undefined || patch.quantity !== undefined)) {
       throw badRequest('Роль и количество можно менять только у продукта')
     }
+
+    const nextRole = entry.kind === 'product' ? (patch.role ?? entry.role) : entry.role
+    if (nextRole === 'side' && hasServingPatch(patch)) {
+      throw badRequest('Режим порций или едоков задаётся только у основного блюда')
+    }
+    if (nextRole === 'main') {
+      const fallback =
+        entry.kind === 'recipe' ? ((await this.store.recipeServings(entry.recipe.id)) ?? 1) : 1
+      const serving = nextMainServing(
+        isMainEntry(entry) ? servingFromEntry(entry) : null,
+        patch,
+        fallback,
+      )
+      if (serving.servingMode === 'eaters') {
+        if (!(await this.store.familyMembersExist(serving.eaterMemberIds))) {
+          throw badRequest('Член семьи не найден')
+        }
+      }
+    }
+
     const updated = await this.store.updateEntry(id, patch)
     if (!updated) {
       throw notFound('Запись плана не найдена')

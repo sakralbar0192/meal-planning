@@ -3,14 +3,17 @@ import type { PoolClient } from 'pg'
 import { Database } from '../db/database'
 import { buildInsertColumns, mapEntryRow, type MealPlanEntryRow } from './meal-plan-entry-map'
 import {
+  isMainEntry,
   isProductEntryDraft,
   withResolvedProductRole,
   type MealPlanEntry,
   type MealPlanEntryDraft,
   type MealPlanEntryPatch,
+  type MealPlanMainServing,
   type MealPlanMoveDraft,
   type MealSlot,
 } from './meal-plan'
+import { defaultMainServing, nextMainServing, servingFromEntry } from './meal-plan-serving'
 import type { MealPlanStore } from './meal-plan-store'
 
 type SlotRow = {
@@ -31,7 +34,10 @@ const ENTRY_SELECT = `SELECT e.id,
               p.name AS product_name,
               p.default_unit AS product_default_unit,
               e.quantity,
-              e.unit
+              e.unit,
+              e.serving_mode,
+              e.portions,
+              e.eater_member_ids
        FROM meal_plan_entries e
        LEFT JOIN recipes r ON r.id = e.recipe_id
        LEFT JOIN products p ON p.id = e.product_id`
@@ -83,6 +89,14 @@ export class PgMealPlanStore implements MealPlanStore {
         ? withResolvedProductRole(draft, await this.slotHasMain(client, draft.date, draft.slot))
         : draft
       const columns = buildInsertColumns(insertDraft)
+      const serving =
+        columns.role === 'main'
+          ? defaultMainServing(
+              columns.kind === 'recipe'
+                ? await this.loadRecipeServings(client, columns.recipeId ?? '')
+                : 1,
+            )
+          : null
 
       const positionResult = await client.query<{ next: string }>(
         `SELECT COALESCE(MAX(position), -1) + 1 AS next
@@ -93,9 +107,10 @@ export class PgMealPlanStore implements MealPlanStore {
       const position = Number(positionResult.rows[0]?.next ?? '0')
       await client.query(
         `INSERT INTO meal_plan_entries (
-           id, date, slot, kind, role, recipe_id, product_id, quantity, unit, position
+           id, date, slot, kind, role, recipe_id, product_id, quantity, unit,
+           serving_mode, portions, eater_member_ids, position
          )
-         VALUES ($1, $2::date, $3, $4, $5, $6, $7, $8, $9, $10)`,
+         VALUES ($1, $2::date, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
         [
           id,
           draft.date,
@@ -106,6 +121,9 @@ export class PgMealPlanStore implements MealPlanStore {
           columns.productId,
           columns.quantity,
           columns.unit,
+          serving?.servingMode ?? null,
+          serving?.servingMode === 'portions' ? serving.portions : null,
+          null,
           position,
         ],
       )
@@ -185,17 +203,30 @@ export class PgMealPlanStore implements MealPlanStore {
 
   async updateEntry(id: string, patch: MealPlanEntryPatch): Promise<MealPlanEntry | null> {
     const existing = await this.findById(id)
-    if (!existing || existing.kind !== 'product') {
+    if (!existing) {
       return null
     }
 
-    const role = patch.role ?? existing.role
-    const quantity = patch.quantity ?? existing.quantity
+    const role = existing.kind === 'product' ? (patch.role ?? existing.role) : existing.role
+    const quantity = existing.kind === 'product' ? (patch.quantity ?? existing.quantity) : null
+    const serving = await this.nextServingForUpdate(existing, role, patch)
+
     const result = await this.database.pool.query(
       `UPDATE meal_plan_entries
-       SET role = $1, quantity = $2
-       WHERE id = $3 AND kind = 'product'`,
-      [role, quantity, id],
+       SET role = $1,
+           quantity = $2,
+           serving_mode = $3,
+           portions = $4,
+           eater_member_ids = $5
+       WHERE id = $6`,
+      [
+        role,
+        quantity,
+        serving?.servingMode ?? null,
+        serving?.servingMode === 'portions' ? serving.portions : null,
+        serving?.servingMode === 'eaters' ? serving.eaterMemberIds : null,
+        id,
+      ],
     )
     if ((result.rowCount ?? 0) === 0) {
       return null
@@ -224,6 +255,54 @@ export class PgMealPlanStore implements MealPlanStore {
       [productId],
     )
     return Boolean(result.rows[0]?.exists)
+  }
+
+  async recipeServings(recipeId: string): Promise<number | null> {
+    const result = await this.database.pool.query<{ servings: number }>(
+      `SELECT servings FROM recipes WHERE id = $1`,
+      [recipeId],
+    )
+    const servings = result.rows[0]?.servings
+    return servings === undefined ? null : servings
+  }
+
+  async familyMembersExist(ids: string[]): Promise<boolean> {
+    if (ids.length === 0) {
+      return true
+    }
+    const result = await this.database.pool.query<{ count: string }>(
+      `SELECT COUNT(*)::text AS count
+       FROM family_members
+       WHERE id = ANY($1::text[])`,
+      [ids],
+    )
+    return Number(result.rows[0]?.count ?? '0') === ids.length
+  }
+
+  private async nextServingForUpdate(
+    existing: MealPlanEntry,
+    role: MealPlanEntry['role'],
+    patch: MealPlanEntryPatch,
+  ): Promise<MealPlanMainServing | null> {
+    if (role === 'side') {
+      return null
+    }
+    const fallback =
+      existing.kind === 'recipe' ? ((await this.recipeServings(existing.recipe.id)) ?? 1) : 1
+    const current = isMainEntry(existing) ? servingFromEntry(existing) : null
+    return nextMainServing(current, patch, fallback)
+  }
+
+  private async loadRecipeServings(client: PoolClient, recipeId: string): Promise<number> {
+    const result = await client.query<{ servings: number }>(
+      `SELECT servings FROM recipes WHERE id = $1`,
+      [recipeId],
+    )
+    const servings = result.rows[0]?.servings
+    if (servings === undefined) {
+      throw new Error('Рецепт не найден')
+    }
+    return servings
   }
 
   private async slotHasMain(client: PoolClient, date: string, slot: MealSlot): Promise<boolean> {

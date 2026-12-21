@@ -103,6 +103,9 @@ describe('mapEntryRow', () => {
       product_default_unit: null,
       quantity: null,
       unit: null,
+      serving_mode: 'portions',
+      portions: 4,
+      eater_member_ids: null,
     }
     assert.deepEqual(mapEntryRow(row), {
       id: 'entry-1',
@@ -112,6 +115,8 @@ describe('mapEntryRow', () => {
       kind: 'recipe',
       role: 'main',
       recipe: { id: 'recipe-1', title: 'Борщ', minutes: 60 },
+      servingMode: 'portions',
+      portions: 4,
     })
   })
 
@@ -131,6 +136,9 @@ describe('mapEntryRow', () => {
       product_default_unit: 'шт',
       quantity: '2',
       unit: 'шт',
+      serving_mode: null,
+      portions: null,
+      eater_member_ids: null,
     }
     assert.deepEqual(mapEntryRow(row), {
       id: 'entry-2',
@@ -142,6 +150,41 @@ describe('mapEntryRow', () => {
       product: { id: 'product-1', name: 'Хлеб', defaultUnit: 'шт' },
       quantity: 2,
       unit: 'шт',
+    })
+  })
+
+  it('maps a product main in eaters mode', () => {
+    const row: MealPlanEntryRow = {
+      id: 'entry-3',
+      date: '2026-12-20',
+      slot: 'lunch',
+      position: 0,
+      kind: 'product',
+      role: 'main',
+      recipe_id: null,
+      recipe_title: null,
+      recipe_minutes: null,
+      product_id: 'product-1',
+      product_name: 'Творог',
+      product_default_unit: 'г',
+      quantity: '200',
+      unit: 'г',
+      serving_mode: 'eaters',
+      portions: null,
+      eater_member_ids: ['member-1', 'member-2'],
+    }
+    assert.deepEqual(mapEntryRow(row), {
+      id: 'entry-3',
+      date: '2026-12-20',
+      slot: 'lunch',
+      position: 0,
+      kind: 'product',
+      role: 'main',
+      product: { id: 'product-1', name: 'Творог', defaultUnit: 'г' },
+      quantity: 200,
+      unit: 'г',
+      servingMode: 'eaters',
+      eaterMemberIds: ['member-1', 'member-2'],
     })
   })
 })
