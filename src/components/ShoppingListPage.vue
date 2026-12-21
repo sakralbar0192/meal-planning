@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppFrame from '../layout/AppFrame.vue'
 import {
+  canEditPlanSlot,
   formatIsoDate,
   isPastDate,
   MEAL_SLOT_LABELS,
@@ -46,11 +47,12 @@ const route = useRoute()
 const router = useRouter()
 
 const pickerAnchor = computed(() => parseIsoDate(shoppingListState.pickerAnchor) ?? new Date())
-const monthCells = computed(() => monthGrid(pickerAnchor.value))
+const monthCells = computed(() => monthGrid(pickerAnchor.value, now.value))
 const monthLabel = computed(() => monthTitle(pickerAnchor.value))
 const listEmpty = computed(() => isEmptyShoppingList(shoppingListState.items))
 const itemSections = computed(() => groupShoppingItemsByCategory(shoppingListState.items))
-const today = computed(() => todayIso())
+const now = ref(new Date())
+const today = computed(() => todayIso(now.value))
 const pickerTitle = computed(() =>
   shoppingListState.view === 'pick-from' ? 'С какого слота' : 'До какого слота',
 )
@@ -64,9 +66,18 @@ const monthPrevDisabled = computed(() => {
   return formatIsoDate(prevMonthEnd) < shoppingListState.from
 })
 
+let clockId = 0
+
 onMounted(() => {
   syncFromRoute()
   void reloadAndSyncQuery()
+  clockId = window.setInterval(() => {
+    now.value = new Date()
+  }, 30_000)
+})
+
+onUnmounted(() => {
+  window.clearInterval(clockId)
 })
 
 watch(
@@ -127,10 +138,18 @@ function syncFromRoute() {
 
 function openFromPicker() {
   setShoppingView('pick-from')
+  ensureOpenPickerSlot()
 }
 
 function openToPicker() {
   setShoppingView('pick-to')
+  ensureOpenPickerSlot()
+}
+
+function ensureOpenPickerSlot() {
+  if (!slotChipDisabled(shoppingListState.pickerSlot)) return
+  const next = MEAL_SLOTS.find((slot) => !slotChipDisabled(slot))
+  if (next) setPickerSlot(next)
 }
 
 function closePicker() {
@@ -161,21 +180,14 @@ function cellSelected(isoDate: string): boolean {
 function selectPickerDate(isoDate: string, inMonth: boolean) {
   if (cellDisabled(isoDate, inMonth)) return
   setPickerDate(isoDate)
-  if (shoppingListState.view === 'pick-to') {
-    if (
-      isEndSlotDisabled(
-        isoDate,
-        shoppingListState.pickerSlot,
-        shoppingListState.from,
-        shoppingListState.fromSlot,
-      )
-    ) {
-      setPickerSlot(shoppingListState.fromSlot)
-    }
+  if (slotChipDisabled(shoppingListState.pickerSlot)) {
+    const next = MEAL_SLOTS.find((slot) => !slotChipDisabled(slot))
+    if (next) setPickerSlot(next)
   }
 }
 
 function slotChipDisabled(slot: MealSlot): boolean {
+  if (!canEditPlanSlot(shoppingListState.pickerDate, slot, now.value)) return true
   if (shoppingListState.view !== 'pick-to') return false
   return isEndSlotDisabled(
     shoppingListState.pickerDate,
@@ -224,6 +236,14 @@ async function onToggle(id: string, checked: boolean) {
               :disabled="shoppingListState.loading"
               @click="openToPicker"
             />
+          </div>
+
+          <div class="shopping-list__hint">
+            <p>
+              Только слоты до дедлайна · список живой: смена рецепта пересчитает количества (вверх
+              до целых шт/г/мл)
+            </p>
+            <p>Пример: картофель 1.2 → 2 шт; молоко 250.1 → 251 мл</p>
           </div>
 
           <p
@@ -354,6 +374,20 @@ async function onToggle(id: string, checked: boolean) {
 .shopping-list--tablet .shopping-list__range,
 .shopping-list--desktop .shopping-list__range {
   flex-direction: row;
+}
+
+.shopping-list__hint {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.shopping-list__hint p {
+  margin: 0;
+  font-size: var(--text-meta-size);
+  font-weight: var(--text-meta-weight);
+  line-height: var(--text-meta-line);
+  color: var(--editor-text-secondary);
 }
 
 .shopping-list__status,
