@@ -81,9 +81,21 @@ export function normalizeIngredient(ingredient: Ingredient): Ingredient {
     ...ingredient,
     category: ingredient.category || DEFAULT_INGREDIENT_CATEGORY,
     ...macros,
-    nutritionSource: macrosProvided
-      ? manualSourceIfMacros(macros)
-      : (ingredient.nutritionSource ?? (hasAnyMacro(macros) ? 'manual' : null)),
+    nutritionSource: resolveNutritionSource(ingredient.nutritionSource, macros, macrosProvided),
     amountGrams: ingredient.amountGrams ?? null,
   }
+}
+
+function resolveNutritionSource(
+  source: Ingredient['nutritionSource'],
+  macros: { kcal: number | null; protein: number | null; fat: number | null; carbs: number | null },
+  macrosProvided: boolean,
+): Ingredient['nutritionSource'] {
+  if ((source === 'reference_ru' || source === 'ai') && hasAnyMacro(macros)) {
+    return source
+  }
+  if (macrosProvided) {
+    return manualSourceIfMacros(macros)
+  }
+  return source ?? (hasAnyMacro(macros) ? 'manual' : null)
 }

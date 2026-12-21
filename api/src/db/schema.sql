@@ -38,6 +38,15 @@ CREATE TABLE IF NOT EXISTS recipe_steps (
   UNIQUE (recipe_id, position)
 );
 
+CREATE TABLE IF NOT EXISTS nutrition_reference (
+  name_normalized TEXT PRIMARY KEY,
+  display_name TEXT NOT NULL,
+  kcal NUMERIC NOT NULL CHECK (kcal >= 0),
+  protein NUMERIC NOT NULL CHECK (protein >= 0),
+  fat NUMERIC NOT NULL CHECK (fat >= 0),
+  carbs NUMERIC NOT NULL CHECK (carbs >= 0)
+);
+
 CREATE TABLE IF NOT EXISTS products (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
