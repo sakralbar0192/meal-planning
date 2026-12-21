@@ -12,20 +12,24 @@ import {
   type ServingMode,
 } from '../meal-plan/meal-plan.ts'
 import {
+  absoluteSideNote,
   compactMainLabel,
   cookLine,
   defaultEaterIds,
   entryKcal,
   equalShareLine,
   nextEaterIds,
+  portionsNote,
   shareLine,
   sideLineLabel,
   slotHasEatersMain,
+  slotHasPortionsMain,
   tryCalcSlotShares,
   type SlotServingNutrition,
 } from '../meal-plan/slot-serving.ts'
 import MealPlanSlotEntryRow from './MealPlanSlotEntryRow.vue'
 import UiServingMode from './ui/UiServingMode.vue'
+import UiStepper from './ui/UiStepper.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -44,7 +48,7 @@ const props = withDefaults(
     compact: false,
     emptyText: 'Пусто',
     familyMembers: () => [],
-    nutrition: () => ({ family: [], recipePortionKcal: {}, products: {} }),
+    nutrition: () => ({ family: [], recipePortionKcal: {}, recipeServings: {}, products: {} }),
   },
 )
 
@@ -53,6 +57,7 @@ const emit = defineEmits<{
   'toggle-role': [entry: MealPlanEntry]
   'set-serving-mode': [entry: MealPlanEntry, mode: ServingMode]
   'toggle-eater': [entry: MealPlanEntry, memberId: string]
+  'change-portions': [entry: MealPlanEntry, portions: number]
   'entry-dragstart': [event: DragEvent, entry: MealPlanEntry]
   'entry-dragend': []
   'entry-dragover': [event: DragEvent]
@@ -70,6 +75,16 @@ const roleBlocks = computed(() => [
 ])
 const servingUi = computed(() => !props.compact)
 const shares = computed(() => tryCalcSlotShares(props.entries, props.mealSlot, props.nutrition))
+const absoluteNote = computed(() => {
+  if (
+    !servingUi.value ||
+    !slotHasPortionsMain(props.entries) ||
+    partitioned.value.sides.length === 0
+  ) {
+    return ''
+  }
+  return absoluteSideNote()
+})
 const equalShare = computed(() => {
   if (
     !servingUi.value ||
@@ -79,7 +94,9 @@ const equalShare = computed(() => {
     return ''
   }
   const each = shares.value?.sidesKcalEach
-  return each === null || each === undefined ? '' : equalShareLine(each)
+  return each === null || each === undefined
+    ? ''
+    : equalShareLine(each, Boolean(shares.value?.warning))
 })
 const familyIds = computed(() => props.familyMembers.map((member) => member.id))
 const memberName = computed(() => {
@@ -102,6 +119,11 @@ function showServing(entry: MealPlanEntry): boolean {
   return servingUi.value && isMainEntry(entry)
 }
 
+function portionsNoteText(entry: MealPlanEntry): string {
+  if (!isMainEntry(entry) || entry.servingMode !== 'portions' || entry.kind !== 'recipe') return ''
+  return portionsNote(entry.portions, props.nutrition.recipeServings[entry.recipe.id] ?? null)
+}
+
 function mainShares(entry: MealPlanEntry): { memberId: string; portions: number }[] {
   if (!isMainEntry(entry) || entry.servingMode !== 'eaters') return []
   return shares.value?.mains.find((main) => main.id === entry.id)?.shares ?? []
@@ -119,6 +141,10 @@ function eaterSelected(entry: MealPlanEntry, memberId: string): boolean {
   )
 }
 
+function controlsDisabled(entry: MealPlanEntry): boolean {
+  return !props.editable || props.mutating || props.busyEntryId === entry.id
+}
+
 function onServingMode(entry: MealPlanEntry, mode: ServingMode) {
   if (!props.editable || props.mutating) return
   if (mode === 'eaters' && defaultEaterIds(props.familyMembers).length === 0) return
@@ -131,6 +157,13 @@ function onToggleEater(entry: MealPlanEntry, memberId: string) {
   }
   if (nextEaterIds(entry.eaterMemberIds, memberId, familyIds.value) === null) return
   emit('toggle-eater', entry, memberId)
+}
+
+function changePortions(entry: MealPlanEntry, delta: number) {
+  if (controlsDisabled(entry) || !isMainEntry(entry) || entry.servingMode !== 'portions') return
+  const next = entry.portions + delta
+  if (!Number.isInteger(next) || next < 1) return
+  emit('change-portions', entry, next)
 }
 </script>
 
@@ -167,9 +200,21 @@ function onToggleEater(entry: MealPlanEntry, memberId: string) {
         <div v-if="showServing(entry) && isMainEntry(entry)" class="slot-entries__mode">
           <UiServingMode
             :model-value="entry.servingMode"
-            :disabled="!editable || mutating || busyEntryId === entry.id"
+            :disabled="controlsDisabled(entry)"
             @update:model-value="onServingMode(entry, $event)"
           />
+          <template v-if="entry.servingMode === 'portions'">
+            <UiStepper
+              :value="entry.portions"
+              :minus-disabled="entry.portions <= 1"
+              :disabled="controlsDisabled(entry)"
+              @minus="changePortions(entry, -1)"
+              @plus="changePortions(entry, 1)"
+            />
+            <p v-if="portionsNoteText(entry)" class="slot-entries__note">
+              {{ portionsNoteText(entry) }}
+            </p>
+          </template>
           <div v-if="entry.servingMode === 'eaters'" class="slot-entries__eaters">
             <button
               v-for="member in familyMembers"
@@ -177,7 +222,7 @@ function onToggleEater(entry: MealPlanEntry, memberId: string) {
               class="slot-entries__chip"
               :class="{ 'slot-entries__chip--selected': eaterSelected(entry, member.id) }"
               type="button"
-              :disabled="!editable || mutating || busyEntryId === entry.id"
+              :disabled="controlsDisabled(entry)"
               @click.stop="onToggleEater(entry, member.id)"
             >
               {{ member.name }}
@@ -191,7 +236,10 @@ function onToggleEater(entry: MealPlanEntry, memberId: string) {
           </div>
         </div>
       </MealPlanSlotEntryRow>
-      <p v-if="block.key === 'sides' && equalShare" class="slot-entries__equal">{{ equalShare }}</p>
+      <template v-if="block.key === 'sides'">
+        <p v-if="absoluteNote" class="slot-entries__equal">{{ absoluteNote }}</p>
+        <p v-if="equalShare" class="slot-entries__equal">{{ equalShare }}</p>
+      </template>
     </div>
   </template>
 
@@ -218,9 +266,21 @@ function onToggleEater(entry: MealPlanEntry, memberId: string) {
       <div v-if="showServing(entry) && isMainEntry(entry)" class="slot-entries__mode">
         <UiServingMode
           :model-value="entry.servingMode"
-          :disabled="!editable || mutating || busyEntryId === entry.id"
+          :disabled="controlsDisabled(entry)"
           @update:model-value="onServingMode(entry, $event)"
         />
+        <template v-if="entry.servingMode === 'portions'">
+          <UiStepper
+            :value="entry.portions"
+            :minus-disabled="entry.portions <= 1"
+            :disabled="controlsDisabled(entry)"
+            @minus="changePortions(entry, -1)"
+            @plus="changePortions(entry, 1)"
+          />
+          <p v-if="portionsNoteText(entry)" class="slot-entries__note">
+            {{ portionsNoteText(entry) }}
+          </p>
+        </template>
         <div v-if="entry.servingMode === 'eaters'" class="slot-entries__eaters">
           <button
             v-for="member in familyMembers"
@@ -228,7 +288,7 @@ function onToggleEater(entry: MealPlanEntry, memberId: string) {
             class="slot-entries__chip"
             :class="{ 'slot-entries__chip--selected': eaterSelected(entry, member.id) }"
             type="button"
-            :disabled="!editable || mutating || busyEntryId === entry.id"
+            :disabled="controlsDisabled(entry)"
             @click.stop="onToggleEater(entry, member.id)"
           >
             {{ member.name }}
@@ -328,6 +388,7 @@ function onToggleEater(entry: MealPlanEntry, memberId: string) {
   color: var(--editor-text-primary);
 }
 
+.slot-entries__note,
 .slot-entries__equal {
   margin: 0;
   font-size: var(--text-meta-size);

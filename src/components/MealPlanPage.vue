@@ -233,6 +233,20 @@ async function setEntryServingMode(entry: MealPlanEntry, mode: ServingMode) {
   }
 }
 
+async function changeEntryPortions(entry: MealPlanEntry, portions: number) {
+  if (mealPlanState.mutating || !canEditPlanDate(entry.date) || !isMainEntry(entry)) return
+  if (entry.servingMode !== 'portions' || entry.portions === portions) return
+  if (!Number.isInteger(portions) || portions < 1) return
+  busyEntryId.value = entry.id
+  try {
+    await updateMealPlanEntryServing(entry.id, { servingMode: 'portions', portions })
+  } catch {
+    /* error in state */
+  } finally {
+    busyEntryId.value = ''
+  }
+}
+
 async function toggleEntryEater(entry: MealPlanEntry, memberId: string) {
   if (mealPlanState.mutating || !canEditPlanDate(entry.date) || !isMainEntry(entry)) return
   if (entry.servingMode !== 'eaters') return
@@ -612,6 +626,7 @@ function onEntryDragOver(event: DragEvent, date: string): void {
               :nutrition="servingNutrition"
               @set-serving-mode="setEntryServingMode"
               @toggle-eater="toggleEntryEater"
+              @change-portions="changeEntryPortions"
             />
             <MealPlanAddPanel
               v-else
@@ -651,6 +666,7 @@ function onEntryDragOver(event: DragEvent, date: string): void {
             @toggle-role="toggleEntryRole"
             @set-serving-mode="setEntryServingMode"
             @toggle-eater="toggleEntryEater"
+            @change-portions="changeEntryPortions"
             @entry-dragstart="onSlotEntryDragStart"
             @entry-dragend="onEntryDragEnd"
             @entry-dragover="onEntryDragOver"
