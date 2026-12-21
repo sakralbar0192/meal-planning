@@ -9,6 +9,8 @@ export type PlanIngredientRow = {
   name: string
   amount: string
   category: string
+  date: string
+  slot: string
 }
 
 export const SHOPPING_LIST_STORE = Symbol('SHOPPING_LIST_STORE')

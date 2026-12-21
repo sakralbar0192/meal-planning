@@ -50,6 +50,7 @@ npm run db:down
 | --------------------------- | ------------------------------------------------------------------------ |
 | `DATABASE_URL`              | Строка подключения к Postgres                                            |
 | `PORT`                      | Порт HTTP API (по умолчанию `3000`)                                      |
+| `MEAL_PLAN_TZ`              | Зона дедлайнов слотов; по умолчанию `Europe/Moscow`                      |
 | `GIGACHAT_CREDENTIALS`      | Basic-credentials GigaChat (как в `projects/agents`); без них — fallback |
 | `GIGACHAT_SCOPE`            | Scope OAuth, по умолчанию `GIGACHAT_API_PERS`                            |
 | `GIGACHAT_MODEL`            | Модель, по умолчанию `GigaChat-2`                                        |

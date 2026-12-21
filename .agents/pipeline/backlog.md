@@ -21,6 +21,7 @@
 | t4.2  | share-calc                  | shipped | T4.2 · https://github.com/sakralbar0192/meal-planning/pull/27  |
 | t4.3a | eaters-ui                   | shipped | T4.3a · https://github.com/sakralbar0192/meal-planning/pull/28 |
 | t4.3b | portions-warning            | shipped | T4.3b · https://github.com/sakralbar0192/meal-planning/pull/29 |
+| t4.4a | slot-deadlines              | shipped | T4.4a · https://github.com/sakralbar0192/meal-planning/pull/30 |
 
 Добавляйте следующие строки по мере планирования эпика, например:
 

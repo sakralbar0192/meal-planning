@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { ApiError } from '../common/api-error'
 import {
-  isPastCalendarDate,
   parseMealPlanDraft,
   parseMealPlanEntryPatch,
   parseRangeQuery,
@@ -294,7 +293,7 @@ describe('parseMealPlanDraft', () => {
     )
   })
 
-  it('rejects a past date', () => {
+  it('rejects a past slot', () => {
     assert.throws(
       () =>
         parseMealPlanDraft(
@@ -303,10 +302,10 @@ describe('parseMealPlanDraft', () => {
             slot: 'lunch',
             recipeId: 'recipe-1',
           },
-          today,
+          new Date('2026-03-11T12:00:00+03:00'),
         ),
       (error: unknown) =>
-        error instanceof ApiError && error.message === 'Нельзя добавить блюдо на прошедшую дату',
+        error instanceof ApiError && error.message === 'Нельзя добавить блюдо в прошедший слот',
     )
   })
 })
@@ -384,14 +383,5 @@ describe('parseMealPlanEntryPatch', () => {
       (error: unknown) =>
         error instanceof ApiError && error.message === 'Едоки не должны повторяться',
     )
-  })
-})
-
-describe('isPastCalendarDate', () => {
-  const today = new Date(2026, 2, 11)
-
-  it('marks yesterday as past and today as current', () => {
-    assert.equal(isPastCalendarDate('2026-03-10', today), true)
-    assert.equal(isPastCalendarDate('2026-03-11', today), false)
   })
 })

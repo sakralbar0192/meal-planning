@@ -4,12 +4,12 @@ import { isMainEntry, isProductEntryDraft, type MealPlanEntry } from './meal-pla
 import { hasServingPatch, nextMainServing, servingFromEntry } from './meal-plan-serving'
 import { MEAL_PLAN_STORE, type MealPlanStore } from './meal-plan-store'
 import {
-  isPastCalendarDate,
   parseMealPlanDraft,
   parseMealPlanEntryPatch,
   parseMealPlanMove,
   parseRangeQuery,
 } from './meal-plan-validation'
+import { isSlotPast } from './slot-deadline'
 
 @Injectable()
 export class MealPlanService {
@@ -66,8 +66,8 @@ export class MealPlanService {
     if (!entry) {
       throw notFound('Запись плана не найдена')
     }
-    if (isPastCalendarDate(entry.date)) {
-      throw badRequest('Нельзя изменить прошедший день')
+    if (isSlotPast(entry.date, entry.slot)) {
+      throw badRequest('Нельзя изменить прошедший слот')
     }
     const moved = await this.store.move(id, draft)
     if (!moved) {
@@ -82,8 +82,8 @@ export class MealPlanService {
     if (!entry) {
       throw notFound('Запись плана не найдена')
     }
-    if (isPastCalendarDate(entry.date)) {
-      throw badRequest('Нельзя изменить прошедший день')
+    if (isSlotPast(entry.date, entry.slot)) {
+      throw badRequest('Нельзя изменить прошедший слот')
     }
     if (entry.kind !== 'product' && (patch.role !== undefined || patch.quantity !== undefined)) {
       throw badRequest('Роль и количество можно менять только у продукта')
@@ -120,8 +120,8 @@ export class MealPlanService {
     if (!entry) {
       throw notFound('Запись плана не найдена')
     }
-    if (isPastCalendarDate(entry.date)) {
-      throw badRequest('Нельзя изменить прошедший день')
+    if (isSlotPast(entry.date, entry.slot)) {
+      throw badRequest('Нельзя изменить прошедший слот')
     }
     if (!(await this.store.remove(id))) {
       throw notFound('Запись плана не найдена')
