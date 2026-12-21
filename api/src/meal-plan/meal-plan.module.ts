@@ -11,5 +11,6 @@ import { PgMealPlanStore } from './pg-meal-plan.store'
     PgMealPlanStore,
     { provide: MEAL_PLAN_STORE, useExisting: PgMealPlanStore },
   ],
+  exports: [MEAL_PLAN_STORE],
 })
 export class MealPlanModule {}

@@ -18,5 +18,6 @@ import { RECIPES_STORE } from './recipes-store'
     IngredientEnrichmentService,
     { provide: RECIPES_STORE, useExisting: PgRecipesStore },
   ],
+  exports: [RECIPES_STORE],
 })
 export class RecipesModule {}
