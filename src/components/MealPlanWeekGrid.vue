@@ -89,6 +89,7 @@ function slotKey(date: string, slot: MealSlot): string {
           :mutating="mutating"
           :busy-entry-id="busyEntryId"
           :drag-entry-id="dragEntryId"
+          :meal-slot="slot"
           compact
           empty-text=""
           @remove="emit('remove', $event, iso)"

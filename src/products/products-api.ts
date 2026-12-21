@@ -20,6 +20,10 @@ export class ProductsApiError extends Error {
 
 const NETWORK_ERROR = 'Не удалось связаться с сервером. Попробуйте ещё раз.'
 
+export function getProduct(id: string): Promise<Product> {
+  return requestJson<Product>(`/products/${encodeURIComponent(id)}`)
+}
+
 export async function listProducts(params: ProductListParams = {}): Promise<ProductListPage> {
   const search = new URLSearchParams()
   if (params.q !== undefined && params.q.trim() !== '') search.set('q', params.q.trim())

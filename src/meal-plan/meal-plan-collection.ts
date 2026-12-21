@@ -2,6 +2,7 @@ import { reactive } from 'vue'
 import type {
   MealPlanEntry,
   MealPlanEntryDraft,
+  MealPlanEntryPatch,
   MealPlanEntryRole,
   MealPlanMoveDraft,
   MealSlot,
@@ -180,6 +181,20 @@ export async function updateMealPlanEntryRole(
   id: string,
   role: MealPlanEntryRole,
 ): Promise<MealPlanEntry> {
+  return updateMealPlanEntryFields(id, { role })
+}
+
+export async function updateMealPlanEntryServing(
+  id: string,
+  patch: MealPlanEntryPatch,
+): Promise<MealPlanEntry> {
+  return updateMealPlanEntryFields(id, patch)
+}
+
+async function updateMealPlanEntryFields(
+  id: string,
+  patch: MealPlanEntryPatch,
+): Promise<MealPlanEntry> {
   const existing = mealPlanState.entries.find((entry) => entry.id === id)
   if (!existing) {
     const error = new Error('Запись плана не найдена')
@@ -194,7 +209,7 @@ export async function updateMealPlanEntryRole(
   mealPlanState.mutating = true
   mealPlanState.error = ''
   try {
-    const updated = await patchMealPlanEntryFields(id, { role })
+    const updated = await patchMealPlanEntryFields(id, patch)
     const index = mealPlanState.entries.findIndex((entry) => entry.id === id)
     if (index !== -1) mealPlanState.entries.splice(index, 1, updated)
     return updated
