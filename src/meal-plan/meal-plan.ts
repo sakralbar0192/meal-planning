@@ -11,30 +11,76 @@ export const MEAL_SLOT_LABELS: Record<MealSlot, string> = {
   late: 'Поздний ужин',
 }
 
+export const PRODUCT_UNITS = ['г', 'мл', 'шт'] as const
+
+export type ProductUnit = (typeof PRODUCT_UNITS)[number]
+
+export type MealPlanEntryKind = 'recipe' | 'product'
+
+export type MealPlanEntryRole = 'main' | 'side'
+
 export type MealPlanRecipeSnapshot = {
   id: string
   title: string
   minutes: number
 }
 
-export type MealPlanEntry = {
+export type MealPlanProductSnapshot = {
+  id: string
+  name: string
+  defaultUnit: ProductUnit
+}
+
+type MealPlanEntryBase = {
   id: string
   date: string
   slot: MealSlot
   position: number
+  role: MealPlanEntryRole
+}
+
+export type MealPlanRecipeEntry = MealPlanEntryBase & {
+  kind: 'recipe'
+  role: 'main'
   recipe: MealPlanRecipeSnapshot
 }
 
-export type MealPlanEntryDraft = {
+export type MealPlanProductEntry = MealPlanEntryBase & {
+  kind: 'product'
+  product: MealPlanProductSnapshot
+  quantity: number
+  unit?: ProductUnit
+}
+
+export type MealPlanEntry = MealPlanRecipeEntry | MealPlanProductEntry
+
+export type MealPlanRecipeEntryDraft = {
   date: string
   slot: MealSlot
   recipeId: string
+  kind?: 'recipe'
 }
+
+export type MealPlanProductEntryDraft = {
+  date: string
+  slot: MealSlot
+  kind: 'product'
+  productId: string
+  quantity: number
+  unit?: ProductUnit
+  role?: MealPlanEntryRole
+}
+
+export type MealPlanEntryDraft = MealPlanRecipeEntryDraft | MealPlanProductEntryDraft
 
 export type MealPlanMoveDraft = {
   date: string
   slot: MealSlot
   position?: number
+}
+
+export type MealPlanEntryPatch = {
+  role?: MealPlanEntryRole
 }
 
 export type PlanView = 'week' | 'month'
@@ -45,6 +91,77 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
 export function isMealSlot(value: string): value is MealSlot {
   return (MEAL_SLOTS as readonly string[]).includes(value)
+}
+
+export function isProductUnit(value: string): value is ProductUnit {
+  return (PRODUCT_UNITS as readonly string[]).includes(value)
+}
+
+export function isRecipeEntry(entry: MealPlanEntry): entry is MealPlanRecipeEntry {
+  return entry.kind === 'recipe'
+}
+
+export function isProductEntry(entry: MealPlanEntry): entry is MealPlanProductEntry {
+  return entry.kind === 'product'
+}
+
+export function entryTitle(entry: MealPlanEntry): string {
+  return isRecipeEntry(entry) ? entry.recipe.title : entry.product.name
+}
+
+export function defaultProductQuantity(unit: ProductUnit): number {
+  return unit === 'шт' ? 1 : 100
+}
+
+export function productQuantityMeta(quantity: number, unit: ProductUnit): string {
+  return `${String(quantity)} ${unit}`
+}
+
+export function productPickMeta(
+  quantity: number,
+  unit: ProductUnit,
+  role?: MealPlanEntryRole,
+): string {
+  const qty = productQuantityMeta(quantity, unit)
+  if (role === undefined) return qty
+  return `${qty} · ${role === 'main' ? 'основное' : 'дополнение'}`
+}
+
+export function partitionSlotEntries(entries: MealPlanEntry[]): {
+  mains: MealPlanEntry[]
+  sides: MealPlanEntry[]
+} {
+  const mains: MealPlanEntry[] = []
+  const sides: MealPlanEntry[] = []
+  for (const entry of entries) {
+    if (entry.role === 'side') sides.push(entry)
+    else mains.push(entry)
+  }
+  return { mains, sides }
+}
+
+export function slotShowsRoleBlocks(mains: MealPlanEntry[], sides: MealPlanEntry[]): boolean {
+  return mains.length > 0 && sides.length > 0
+}
+
+export function entryLineLabel(entry: MealPlanEntry, options?: { showMainHint?: boolean }): string {
+  if (isRecipeEntry(entry)) return entry.recipe.title
+  const unit = entry.unit ?? entry.product.defaultUnit
+  const base = `${entry.product.name} · ${productQuantityMeta(entry.quantity, unit)}`
+  if (options?.showMainHint && entry.role === 'main') return `${base} (основное)`
+  return base
+}
+
+export function canToggleEntryRole(entry: MealPlanEntry): boolean {
+  return isProductEntry(entry)
+}
+
+export function roleToggleLabel(role: MealPlanEntryRole): string {
+  return role === 'main' ? 'Сделать дополнением' : 'Сделать основным'
+}
+
+export function oppositeRole(role: MealPlanEntryRole): MealPlanEntryRole {
+  return role === 'main' ? 'side' : 'main'
 }
 
 export function parseIsoDate(value: string): Date | null {
@@ -192,9 +309,28 @@ export function entryForRecipeInSlot(
   date: string,
   slot: MealSlot,
   recipeId: string,
-): MealPlanEntry | undefined {
+): MealPlanRecipeEntry | undefined {
   return entries.find(
-    (entry) => entry.date === date && entry.slot === slot && entry.recipe.id === recipeId,
+    (entry): entry is MealPlanRecipeEntry =>
+      entry.date === date &&
+      entry.slot === slot &&
+      entry.kind === 'recipe' &&
+      entry.recipe.id === recipeId,
+  )
+}
+
+export function entryForProductInSlot(
+  entries: MealPlanEntry[],
+  date: string,
+  slot: MealSlot,
+  productId: string,
+): MealPlanProductEntry | undefined {
+  return entries.find(
+    (entry): entry is MealPlanProductEntry =>
+      entry.date === date &&
+      entry.slot === slot &&
+      entry.kind === 'product' &&
+      entry.product.id === productId,
   )
 }
 

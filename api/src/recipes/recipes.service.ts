@@ -6,7 +6,13 @@ import {
   type IngredientAiRunRecord,
 } from '../ingredient-ai/ingredient-enrichment'
 import { partitionIngredientsForEnrichment } from './ingredient-partition'
-import { createRecipe, updateRecipeFromDraft, type Ingredient, type Recipe } from './recipe'
+import {
+  createRecipe,
+  normalizeIngredient,
+  updateRecipeFromDraft,
+  type Ingredient,
+  type Recipe,
+} from './recipe'
 import { parseRecipeListQuery } from './recipe-list-query'
 import { parseRecipeDraft } from './recipe-validation'
 import { RECIPES_STORE, type RecipeListPage, type RecipesStore } from './recipes-store'
@@ -126,14 +132,20 @@ export class RecipesService {
       if (!next) {
         throw new Error(`Missing enrichment result for ingredient ${slot.draft.id}`)
       }
-      return {
+      return normalizeIngredient({
         id: next.id,
         name: next.name,
         amount: next.amount,
         category: next.category,
         nameOriginal: next.nameOriginal,
         aiRunId: next.aiRunId,
-      }
+        kcal: slot.draft.kcal,
+        protein: slot.draft.protein,
+        fat: slot.draft.fat,
+        carbs: slot.draft.carbs,
+        nutritionSource: slot.draft.nutritionSource,
+        amountGrams: slot.draft.amountGrams,
+      })
     })
 
     return { ingredients, run: enriched.run }

@@ -1,10 +1,18 @@
 import { normalizeIngredientName } from './recipe-amount'
-import type { Ingredient } from './recipe'
+import { normalizeIngredient, type Ingredient } from './recipe'
+import type { NutritionSource } from '../nutrition/nutrition'
 
 export type IngredientDraftInput = {
   id: string
   name: string
   amount: string
+  category?: string
+  kcal?: number | null
+  protein?: number | null
+  fat?: number | null
+  carbs?: number | null
+  nutritionSource?: NutritionSource | null
+  amountGrams?: number | null
 }
 
 export type IngredientPartitionSlot =
@@ -20,19 +28,31 @@ export function partitionIngredientsForEnrichment(
     if (previous && normalizeIngredientName(previous.name) === normalizeIngredientName(item.name)) {
       return {
         kind: 'kept' as const,
-        ingredient: {
-          ...previous,
-          amount: item.amount,
-        },
+        ingredient: mergeKeptIngredient(previous, item),
       }
     }
     return {
       kind: 'enrich' as const,
-      draft: {
-        id: item.id,
-        name: item.name,
-        amount: item.amount,
-      },
+      draft: item,
     }
+  })
+}
+
+function mergeKeptIngredient(previous: Ingredient, draft: IngredientDraftInput): Ingredient {
+  const macrosProvided =
+    draft.kcal !== undefined ||
+    draft.protein !== undefined ||
+    draft.fat !== undefined ||
+    draft.carbs !== undefined
+
+  return normalizeIngredient({
+    ...previous,
+    amount: draft.amount,
+    kcal: macrosProvided ? (draft.kcal ?? null) : previous.kcal,
+    protein: macrosProvided ? (draft.protein ?? null) : previous.protein,
+    fat: macrosProvided ? (draft.fat ?? null) : previous.fat,
+    carbs: macrosProvided ? (draft.carbs ?? null) : previous.carbs,
+    nutritionSource: macrosProvided ? draft.nutritionSource : previous.nutritionSource,
+    amountGrams: draft.amountGrams !== undefined ? draft.amountGrams : previous.amountGrams,
   })
 }

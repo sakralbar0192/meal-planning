@@ -18,8 +18,8 @@ export class MealPlanController {
   }
 
   @Patch(':id')
-  move(@Param('id') id: string, @Body() body: unknown): Promise<MealPlanEntry> {
-    return this.mealPlan.move(id, body)
+  patch(@Param('id') id: string, @Body() body: unknown): Promise<MealPlanEntry> {
+    return this.mealPlan.patch(id, body)
   }
 
   @Delete(':id')
