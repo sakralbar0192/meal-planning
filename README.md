@@ -70,6 +70,10 @@ npm run api:build
 npm run api:start
 ```
 
+## Ручная приёмка
+
+Чеклисты для `master`, ветки фичи и открытых МР: [docs/manual-test-cases.md](docs/manual-test-cases.md).
+
 ## Полезные команды
 
 | Команда             | Что делает                  |
